@@ -1,0 +1,248 @@
+Tier,Service Name,Display Name,Default Startup,Role & Impact If Disabled
+1 — Core OS,DcomLaunch,DCOM Server Process Launcher,Auto,Launches COM/DCOM servers. Boot failure / BSOD.
+1 — Core OS,RpcSs,Remote Procedure Call (RPC),Auto,Core IPC and Service Control Manager backbone. Unbootable OS.
+1 — Core OS,RpcEptMapper,RPC Endpoint Mapper,Auto,Resolves RPC interface IDs to transport endpoints. Core OS failure.
+1 — Core OS,LSM,Local Session Manager,Auto,Manages user logon sessions and console transitions. Cannot log in.
+1 — Core OS,PlugPlay,Plug and Play,Manual (Trigger),Kernel-to-user hardware detection and driver loading. Hardware breaks.
+1 — Core OS,Power,Power,Auto,"Manages power policy, sleep states, and ACPI delivery. Severe instability."
+1 — Core OS,BrokerInfrastructure,Background Tasks Infrastructure Service,Auto,Controls background task execution across the OS. Breaks shell and UWP.
+1 — Core OS,SystemEventsBroker,System Events Broker,Auto (Trigger),Coordinates background work for WinRT/OS events. Breaks Settings/Store.
+1 — Core OS,CoreMessagingRegistrar,CoreMessaging,Auto,Manages inter-process communication between system components. Shell breaks.
+1 — Core OS,ProfSvc,User Profile Service,Auto,Loads and unloads user registry hives and profiles. Cannot sign in.
+1 — Core OS,UserManager,User Manager,Auto (Trigger),Provides runtime user-context components. Start menu/apps fail.
+1 — Core OS,SamSs,Security Accounts Manager,Auto,Stores local account security info for LSA. Logon fails.
+1 — Core OS,EventLog,Windows Event Log,Auto,"Records system, security, and app events. Breaks dependent services."
+1 — Core OS,EventSystem,COM+ Event System,Auto,Distributes system events to subscribed COM components. Breaks audio/shell.
+1 — Core OS,SENS,System Event Notification Service,Auto,"Tracks logon, network, and power notifications. Logon hangs/delays."
+1 — Core OS,Schedule,Task Scheduler,Auto,Runs scheduled OS maintenance and boot tasks. Breaks updates/defender.
+1 — Core OS,Winmgmt,Windows Management Instrumentation,Auto,"WMI infrastructure used by OS tools, drivers, and installers. Breaks system tools."
+1 — Core OS,gpsvc,Group Policy Client,Auto (Trigger),Applies local and domain policy settings at startup. Profile/policy failures.
+1 — Core OS,StateRepository,State Repository Service,Manual (Trigger),Database backend for modern Windows shell and app packages. Start menu breaks.
+1 — Core OS,TimeBrokerSvc,Time Broker,Manual (Trigger),Coordinates WinRT timer events for apps and OS tasks. Breaks alarms/shell.
+1 — Core OS,DeviceInstall,Device Install Service,Manual (Trigger),Installs new hardware drivers via Plug and Play. New USB/devices fail.
+1 — Core OS,CryptSvc,Cryptographic Services,Auto,"Verifies digital signatures, catalogs, and root certificates. Breaks updates/installs."
+1 — Core OS,KeyIso,CNG Key Isolation,Manual (Trigger),Isolates private cryptographic keys inside LSA. Breaks auth/TLS/VPN.
+1 — Core OS,VaultSvc,Credential Manager,Manual,Stores and retrieves saved Windows/web credentials. Breaks saved logins.
+1 — Core OS,Appinfo,Application Information,Manual (Trigger),Handles UAC elevation prompts. Cannot run apps as Administrator.
+1 — Core OS,AppXSvc,AppX Deployment Service,Manual (Trigger),Deploys and updates UWP/Store/inbox Windows apps. Settings/inbox apps break.
+1 — Core OS,camsvc,Capability Access Manager Service,Manual (Trigger),"Enforces app permissions (mic, camera, location). Apps lose hardware access."
+1 — Core OS,BFE,Base Filtering Engine,Auto,Core Windows Filtering Platform for firewall and IPsec. Breaks Firewall/VPNs.
+1 — Core OS,MpsSvc,Windows Defender Firewall,Auto,Host firewall protecting network traffic. Removes firewall; breaks Store.
+1 — Core OS,sppsvc,Software Protection,"Auto (Delayed, Trigger)",Enforces Windows and Office digital licenses. Deactivation/nagging.
+1 — Core OS,ClipSVC,Client License Service,Manual (Trigger),Validates Microsoft Store app licenses. Store apps fail to launch.
+1 — Core OS,LicenseManager,Windows License Manager Service,Manual (Trigger),Infrastructure support for Store app licensing. Store apps break.
+1 — Core OS,TrustedInstaller,Windows Modules Installer,Manual,"Installs, modifies, and removes Windows updates and optional features. Breaks servicing/SFC."
+1 — Core OS,msiserver,Windows Installer,Manual,Installs and repairs .msi packages. Cannot install .msi software.
+2 — Security,WinDefend,Microsoft Defender Antivirus Service,Auto,Core real-time malware protection (MsMpEng.exe). No built-in AV.
+2 — Security,MdCoreSvc,Microsoft Defender Core Service,Auto,Core Defender platform orchestration (MpDefenderCoreService.exe). Breaks Defender.
+2 — Security,WdNisSvc,Microsoft Defender Network Inspection,Manual,Real-time network intrusion inspection (NisSrv.exe). Reduces Defender coverage.
+2 — Security,SecurityHealthService,Windows Security Service,Manual,Powers the Windows Security dashboard and health status. Security UI breaks.
+2 — Security,wscsvc,Security Center,Auto (Delayed),"Monitors firewall, AV, and UAC health. Status warnings break."
+2 — Security,SgrmBroker,System Guard Runtime Monitor Broker,Auto (Delayed),Monitors kernel/platform integrity against tampering. Reduces tamper protection.
+2 — Security,AppIDSvc,Application Identity,Manual (Trigger),Verifies app identity for AppLocker/Smart App Control. AppLocker stops.
+2 — Security,BDESVC,BitLocker Drive Encryption Service,Manual (Trigger),Handles BitLocker volume encryption and unlock prompts. Locks out BitLocker controls.
+2 — Security,EFS,Encrypting File System,Manual (Trigger),NTFS file-level encryption. Cannot open EFS-encrypted files.
+2 — Security,IKEEXT,IKE and AuthIP IPsec Keying Modules,Auto (Trigger),Handles IPsec key exchange. Breaks IPsec/L2TP VPNs.
+2 — Security,PolicyAgent,IPsec Policy Agent,Manual (Trigger),Enforces IPsec policies. Breaks IPsec tunnels.
+2 — Security,WbioSrvc,Windows Biometric Service,Manual (Trigger),Manages fingerprint and facial recognition. Breaks Windows Hello biometrics.
+2 — Security,NgcSvc,Microsoft Passport,Manual (Trigger),Handles Windows Hello PIN and key-based sign-in. Breaks PIN login.
+2 — Security,NgcCtnrSvc,Microsoft Passport Container,Manual (Trigger),Manages local key containers for Windows Hello. Breaks PIN/Hello.
+2 — Security,TokenBroker,Web Account Manager,Manual (Trigger),Issues OAuth tokens for Microsoft/work accounts. Breaks MS account logins.
+2 — Security,wlidsvc,Microsoft Account Sign-in Assistant,Manual (Trigger),Authenticates Microsoft Accounts across Windows. Breaks Store/OneDrive login.
+2 — Security,CredentialEnrollmentManagerUserSvc,Credential Enrollment Manager (Per-User),Manual,Stores/retrieves user auth tokens for apps and RDP. Breaks app auth.
+2 — Security,ConsentUxUserSvc,Consent UX User Service (Per-User),Manual,Displays permission pop-ups for location/hardware access. Breaks permission prompts.
+2 — Security,CertPropSvc,Certificate Propagation,Manual (Trigger),Copies smart-card user certificates into the local store. Breaks smart-card auth.
+3 — Networking,nsi,Network Store Interface Service,Auto,Delivers network routing and interface info to user-mode apps. Kills all networking.
+3 — Networking,Dhcp,DHCP Client,Auto,Requests IP addresses and DNS records from routers. No automatic IP/internet.
+3 — Networking,Dnscache,DNS Client,Auto (Trigger),Resolves and caches domain names. Breaks name resolution/VPN DNS.
+3 — Networking,NlaSvc,Network Location Awareness,Auto,Detects network state (Public/Private) and internet status. Apps think PC is offline.
+3 — Networking,netprofm,Network List Service,Manual,Tracks connected networks and notifies apps of changes. Breaks network icon/profiles.
+3 — Networking,Wcmsvc,Windows Connection Manager,Auto (Trigger),Automatically switches/manages active network links. Breaks Wi-Fi/Ethernet handoff.
+3 — Networking,WlanSvc,WLAN AutoConfig,Auto,Configures and connects Wi-Fi adapters. Kills Wi-Fi completely.
+3 — Networking,dot3svc,Wired AutoConfig,Manual,Handles 802.1X authentication on wired Ethernet. Safe unless on enterprise LAN.
+3 — Networking,WinHttpAutoProxySvc,WinHTTP Web Proxy Auto-Discovery,Manual,Handles WPAD proxy discovery for Windows HTTP APIs. Breaks corporate proxies/IP Helper.
+3 — Networking,iphlpsvc,IP Helper,Auto,"Provides IPv6 transition tunneling (Teredo, IP-HTTPS). Can break IPv6/Xbox networking."
+3 — Networking,Netman,Network Connections,Manual,Manages Network Connections folder objects. Breaks adapter UI.
+3 — Networking,NcbService,Network Connection Broker,Manual (Trigger),Lets Store/UWP apps receive background network traffic. Breaks background app sync.
+3 — Networking,LanmanWorkstation,Workstation,Auto,Creates outbound SMB connections to network shares. Cannot access NAS/UNC shares.
+3 — Networking,LanmanServer,Server,Auto (Trigger),"Shares local files, printers, and named pipes over SMB. Disables incoming shares."
+3 — Networking,lmhosts,TCP/IP NetBIOS Helper,Manual (Trigger),NetBIOS over TCP/IP name resolution. Breaks legacy LAN name discovery.
+3 — Networking,W32Time,Windows Time,Manual (Trigger),Synchronizes system clock via NTP. Clock drifts; breaks TLS/Kerberos.
+3 — Networking,RasMan,Remote Access Connection Manager,Manual,Manages dial-up and VPN connections. Breaks built-in VPNs.
+3 — Networking,RasAuto,Remote Access Auto Connection Manager,Manual,Auto-connects VPN when remote addresses are referenced. Breaks auto-VPN.
+3 — Networking,SstpSvc,Secure Socket Tunneling Protocol Service,Manual,Enables SSTP VPN connections. Breaks SSTP VPNs.
+3 — Networking,Eaphost,Extensible Authentication Protocol,Manual,"Supports WPA-Enterprise, 802.1X, and VPN auth. Breaks enterprise Wi-Fi/VPN."
+3 — Networking,WwanSvc,WWAN AutoConfig,Manual,Manages cellular/LTE/5G modems. Safe to disable without cellular card.
+3 — Networking,SharedAccess,Internet Connection Sharing (ICS),Manual (Trigger),Provides NAT/DHCP for shared internet connections. Breaks ICS/hotspot.
+3 — Networking,icssvc,Windows Mobile Hotspot Service,Manual (Trigger),Shares PC internet over Wi-Fi hotspot. Breaks Mobile Hotspot.
+3 — Networking,ALG,Application Layer Gateway Service,Manual,Protocol plug-ins for ICS. Safe to disable.
+3 — Networking,DusmSvc,Data Usage,Auto,Tracks network bandwidth per app and metered connections. Breaks Data Usage stats.
+3 — Networking,fdPHost,Function Discovery Provider Host,Manual,"Discovers local LAN devices (printers, NAS, media). Breaks Network Explorer discovery."
+3 — Networking,FDResPub,Function Discovery Resource Publication,Manual (Trigger),Publishes this PC on the local network. PC invisible to LAN discovery.
+3 — Networking,SSDPSRV,SSDP Discovery,Manual,Discovers UPnP/DLNA devices on the LAN. Breaks smart-device discovery.
+3 — Networking,upnphost,UPnP Device Host,Manual,Hosts UPnP devices from this PC. Safe unless hosting UPnP.
+3 — Networking,NcdAutoSetup,Network Connected Devices Auto-Setup,Manual (Trigger),Auto-installs network printers and media devices. Manual LAN device setup needed.
+3 — Networking,lltdsvc,Link-Layer Topology Discovery Mapper,Manual,Builds LAN topology maps. Safe to disable.
+3 — Networking,NetSetupSvc,Network Setup Service,Manual (Trigger),Manages network driver installation. Breaks NIC driver changes.
+4 — Shell & I/O,AudioEndpointBuilder,Windows Audio Endpoint Builder,Auto,"Detects and configures audio jacks, speakers, and mics. No sound."
+4 — Shell & I/O,Audiosrv,Windows Audio,Auto,Core Windows audio engine and mixer. No sound.
+4 — Shell & I/O,DispBrokerDesktopSvc,Display Policy Service,Auto,Coordinates local and remote display configuration. Breaks multi-monitor/RDP display.
+4 — Shell & I/O,DisplayEnhancementService,Display Enhancement Service,Manual (Trigger),Manages adaptive brightness and color enhancement. Breaks auto-brightness.
+4 — Shell & I/O,Themes,Themes,Auto,Manages visual styles and desktop themes. UI visual glitches.
+4 — Shell & I/O,FontCache,Windows Font Cache Service,Auto,Caches font glyphs to speed up UI rendering. Slower app/UI rendering.
+4 — Shell & I/O,ShellHWDetection,Shell Hardware Detection,Auto,AutoPlay notifications for USB drives and optical media. No AutoPlay prompts.
+4 — Shell & I/O,StorSvc,Storage Service,Auto (Trigger),"Manages Storage Sense, removable drive policies, and mounts. Breaks Storage settings."
+4 — Shell & I/O,vds,Virtual Disk,Manual,Disk Management backend for partitioning and volumes. Breaks Disk Management/diskpart.
+4 — Shell & I/O,VSS,Volume Shadow Copy,Manual,Creates point-in-time volume snapshots for backups/Restore Points. Breaks backups.
+4 — Shell & I/O,swprv,Microsoft Software Shadow Copy Provider,Manual,Software provider backing VSS snapshots. Breaks VSS backups.
+4 — Shell & I/O,defragsvc,Optimize Drives,Manual,Runs SSD TRIM and HDD defragmentation. No automatic SSD TRIM.
+4 — Shell & I/O,smphost,Microsoft Storage Spaces SMP,Manual,Manages Storage Spaces pools. Safe if not using Storage Spaces.
+4 — Shell & I/O,TieringEngineService,Storage Tiers Management,Manual,Optimizes SSD/HDD tiered Storage Spaces. Safe if not using tiered pools.
+4 — Shell & I/O,DeviceAssociationService,Device Association Service,Auto (Trigger),"Pairs wired and wireless devices (Bluetooth, Wi-Fi Direct). Breaks device pairing."
+4 — Shell & I/O,DsmSvc,Device Setup Manager,Manual (Trigger),Downloads device metadata and icons from Windows Update. No automatic device metadata.
+4 — Shell & I/O,DevQueryBroker,DevQuery Background Discovery Broker,Manual (Trigger),Allows apps to query background device discovery. Breaks some device apps.
+4 — Shell & I/O,hidserv,Human Interface Device Service,Manual (Trigger),"Supports media keys, volume wheels, and HID buttons. Breaks keyboard media keys."
+4 — Shell & I/O,FrameServer,Windows Camera Frame Server,Manual (Trigger),Enables multiple apps to access a webcam simultaneously. Breaks webcams.
+4 — Shell & I/O,FrameServerMonitor,Windows Camera Frame Server Monitor,Manual (Trigger),Monitors camera frame server health. Breaks webcam telemetry/recovery.
+4 — Shell & I/O,TextInputManagementService,Text Input Management Service,Auto,"Powers emoji panel, IMEs, and modern text input. Breaks emoji/IME input."
+4 — Shell & I/O,TabletInputService,Touch Keyboard and Handwriting Panel,Manual (Trigger),On-screen touch keyboard and pen handwriting. Safe on non-touch desktops.
+4 — Shell & I/O,SysMain,SysMain (Superfetch),Auto,Preloads frequent apps into RAM standby cache. Slightly slower cold app launches; safe to disable on fast NVMe.
+4 — Shell & I/O,PcaSvc,Program Compatibility Assistant Service,Manual,Detects compatibility issues in legacy apps. Safe to disable.
+4 — Shell & I/O,AppReadiness,App Readiness,Manual,Prepares UWP apps on first login and after updates. Can stall new-user logins.
+4 — Shell & I/O,UdkUserSvc,UDK User Service (Per-User),Manual,Coordinates modern Windows shell experiences. Can break Start/Taskbar UI.
+4 — Shell & I/O,cbdhsvc,Clipboard User Service (Per-User),Auto (Delayed),Powers Clipboard History (Win+V) and cloud sync. Breaks Win+V (normal copy/paste works).
+4 — Shell & I/O,NPSMSvc,Now Playing Session Manager (Per-User),Manual,Manages media playback controls in Quick Settings/lock screen. Removes media overlay.
+4 — Shell & I/O,CaptureService,OneCore Capture Service (Per-User),Manual,Provides Windows.Graphics.Capture screen capture APIs. Breaks Snipping Tool/OBS WGC capture.
+4 — Shell & I/O,WSearch,Windows Search,Auto (Delayed),"Indexes files, Start menu, and emails for instant search. Slower file search; saves disk/CPU."
+4 — Shell & I/O,TrkWks,Distributed Link Tracking Client,Auto,Keeps NTFS shortcuts valid when target files move. Safe to disable.
+4 — Shell & I/O,COMSysApp,COM+ System Application,Manual,Configures and tracks COM+ applications. Safe unless using legacy COM+ apps.
+4 — Shell & I/O,MSDTC,Distributed Transaction Coordinator,Manual,Coordinates database transactions across servers. Safe on home PCs.
+4 — Shell & I/O,PerfHost,Performance Counter DLL Host,Manual,Lets remote/32-bit apps query 64-bit performance counters. Safe unless profiling.
+4 — Shell & I/O,pla,Performance Logs & Alerts,Manual,Collects PerfMon data collector sets. Safe unless using PerfMon logs.
+4 — Shell & I/O,GraphicsPerfSvc,GraphicsPerfSvc,Manual (Trigger),Graphics performance monitoring. Safe to disable.
+5 — Updates & Diag,wuauserv,Windows Update,Manual (Trigger),"Detects, downloads, and installs OS patches and Store apps. Stops updates & Store downloads."
+5 — Updates & Diag,UsoSvc,Update Orchestrator Service,Auto (Delayed),"Schedules update scans, downloads, and reboots. Breaks automated updates."
+5 — Updates & Diag,WaaSMedicSvc,Windows Update Medic Service,Manual,Repairs damaged Windows Update components. Prevents self-healing of updates.
+5 — Updates & Diag,BITS,Background Intelligent Transfer Service,Manual,Transfers update/app files using idle bandwidth. Breaks Windows Update/Store.
+5 — Updates & Diag,DoSvc,Delivery Optimization,"Auto (Delayed, Trigger)",Peer-to-peer and CDN update/Store download engine. Breaks Store downloads.
+5 — Updates & Diag,InstallService,Microsoft Store Install Service,Manual,Handles app installations from the Microsoft Store. Cannot install Store apps.
+5 — Updates & Diag,PushToInstall,Windows PushToInstall Service,Manual (Trigger),Allows remote app installs initiated from Microsoft web store. Safe to disable.
+5 — Updates & Diag,WpnService,Windows Push Notifications System Service,Auto,Routes local and cloud toast notifications. Disables Notification Center toasts.
+5 — Updates & Diag,WpnUserService,Windows Push Notifications User (Per-User),Auto,Per-user toast notification delivery. Disables per-user notifications.
+5 — Updates & Diag,DPS,Diagnostic Policy Service,Auto,Enables built-in Windows troubleshooters and problem detection. Breaks troubleshooters.
+5 — Updates & Diag,WdiServiceHost,Diagnostic Service Host,Manual,Hosts local-service diagnostic components for DPS. Breaks troubleshooters.
+5 — Updates & Diag,WdiSystemHost,Diagnostic System Host,Manual,Hosts local-system diagnostic components for DPS. Breaks troubleshooters.
+5 — Updates & Diag,diagsvc,Diagnostic Execution Service,Manual (Trigger),Runs diagnostic actions for troubleshooting. Safe to disable.
+5 — Updates & Diag,WerSvc,Windows Error Reporting Service,Manual (Trigger),Collects crash dumps and sends error reports to Microsoft. Safe to disable.
+5 — Updates & Diag,TroubleshootingSvc,Recommended Troubleshooting Service,Manual,Auto-applies Microsoft critical troubleshooter fixes. Safe to disable.
+5 — Updates & Diag,SDRSVC,Windows Backup,Manual,Legacy Windows 7-style Backup and Restore. Safe unless using built-in backup.
+5 — Updates & Diag,wbengine,Block Level Backup Engine Service,Manual,Engine behind system image backups. Safe unless using Windows Backup.
+5 — Updates & Diag,fhsvc,File History Service,Manual (Trigger),Runs File History automatic folder backups. Safe if not using File History.
+5 — Updates & Diag,CloudBackupRestoreSvc,Cloud Backup and Restore (Per-User),Manual,Backs up app/OS settings to Microsoft cloud. Safe if not using Windows Backup.
+5 — Updates & Diag,AarSvc,Agent Activation Runtime (Per-User),Manual,Runtime for voice/conversational assistants. Safe if not using voice assistants.
+5 — Updates & Diag,McpManagementService,McpManagementService,Manual,Universal Print / management configuration helper. Safe on home PCs.
+5 — Updates & Diag,edgeupdate,Microsoft Edge Update Service,"Auto (Delayed, Trigger)",Keeps Microsoft Edge and WebView2 updated. Stops Edge auto-updates.
+5 — Updates & Diag,edgeupdatem,Microsoft Edge Update Service (Manual),Manual,On-demand Edge/WebView2 updater. Stops manual Edge updates.
+5 — Updates & Diag,MicrosoftEdgeElevationService,Microsoft Edge Elevation Service,Manual,Elevates Edge updater privileges. Safe if Edge updates disabled.
+6 — Peripherals & VMs,Spooler,Print Spooler,Auto,Manages local/network print queues and Print to PDF. Kills printing & Print to PDF.
+6 — Peripherals & VMs,PrintNotify,Printer Extensions and Notifications,Manual,Custom printer dialogs and ink/paper notifications. Safe without physical printers.
+6 — Peripherals & VMs,PrintWorkflowUserSvc,Print Workflow (Per-User),Manual,Modern print workflow UI for UWP apps. Safe without printing.
+6 — Peripherals & VMs,StiSvc,Windows Image Acquisition (WIA),Manual,Driver interface for flatbed scanners and older cameras. Safe without scanners.
+6 — Peripherals & VMs,WiaRpc,Still Image Acquisition Events,Manual,Launches apps when scanner buttons are pressed. Safe without scanners.
+6 — Peripherals & VMs,bthserv,Bluetooth Support Service,Manual (Trigger),Discovers and manages Bluetooth devices. Kills Bluetooth.
+6 — Peripherals & VMs,BTAGService,Bluetooth Audio Gateway Service,Manual (Trigger),Hands-free profile (HFP) for Bluetooth headsets/mics. Breaks BT headset mic/controls.
+6 — Peripherals & VMs,BthAvctpSvc,AVCTP Service,Manual (Trigger),Bluetooth audio/video remote control buttons. Breaks BT play/pause buttons.
+6 — Peripherals & VMs,BluetoothUserService,Bluetooth User Support (Per-User),Manual,Per-session Bluetooth device handling. Breaks Bluetooth.
+6 — Peripherals & VMs,DeviceAssociationBrokerSvc,Device Association Broker (Per-User),Manual,In-app pairing for wireless peripherals. Breaks in-app BT/wireless pairing.
+6 — Peripherals & VMs,DevicesFlowUserSvc,Devices Flow (Per-User),Manual,Pairs Wi-Fi displays and Bluetooth from Quick Settings. Breaks Cast/Connect UI.
+6 — Peripherals & VMs,DevicePickerUserSvc,Device Picker (Per-User),Manual,"Miracast, DLNA, and DIAL casting picker. Breaks wireless casting."
+6 — Peripherals & VMs,WMPNetworkSvc,Windows Media Player Network Sharing,Manual,Shares WMP libraries via UPnP/DLNA. Safe to disable.
+6 — Peripherals & VMs,vmcompute,Hyper-V Host Compute Service,Manual (Trigger),"Runs WSL2, Windows Sandbox, and Hyper-V containers. Breaks WSL2/Sandbox/Hyper-V."
+6 — Peripherals & VMs,HvHost,HV Host Service,Manual (Trigger),Provides interface for Hyper-V to query hypervisor info. Breaks Hyper-V/WSL2.
+6 — Peripherals & VMs,CmService,Container Manager Service,Auto (Trigger),Manages Windows containers and Sandbox isolation. Breaks Sandbox/containers.
+6 — Peripherals & VMs,P9RdrService,Plan 9 Redirector Service (Per-User),Manual,Enables \wsl$ file access between Windows and WSL2. Breaks WSL2 Explorer access.
+6 — Peripherals & VMs,vmickvpexchange,Hyper-V Data Exchange Service,Manual (Trigger),Guest-to-host metadata exchange (only active inside VMs). Safe on bare metal.
+6 — Peripherals & VMs,vmicguestinterface,Hyper-V Guest Service Interface,Manual (Trigger),Host-to-guest file copy inside Hyper-V VMs. Safe on bare metal.
+6 — Peripherals & VMs,vmicshutdown,Hyper-V Guest Shutdown Service,Manual (Trigger),Clean shutdown signal inside Hyper-V VMs. Safe on bare metal.
+6 — Peripherals & VMs,vmicheartbeat,Hyper-V Heartbeat Service,Manual (Trigger),Monitors guest VM responsiveness. Safe on bare metal.
+6 — Peripherals & VMs,vmicvmsession,Hyper-V PowerShell Direct Service,Manual (Trigger),PowerShell Direct inside Hyper-V VMs. Safe on bare metal.
+6 — Peripherals & VMs,vmicrdv,Hyper-V Remote Desktop Virtualization,Manual (Trigger),Enhanced Session Mode inside Hyper-V VMs. Safe on bare metal.
+6 — Peripherals & VMs,vmictimesync,Hyper-V Time Synchronization Service,Manual (Trigger),Syncs guest VM clock with Hyper-V host. Safe on bare metal.
+6 — Peripherals & VMs,vmicvss,Hyper-V Volume Shadow Copy Requestor,Manual (Trigger),Coordinates live VM backups. Safe on bare metal.
+6 — Peripherals & VMs,SensorService,Sensor Service,Manual (Trigger),"Manages accelerometer, ambient light, and orientation sensors. Safe on desktops."
+6 — Peripherals & VMs,SensrSvc,Sensor Monitoring Service,Manual (Trigger),Adjusts screen brightness/rotation via sensors. Safe on desktops.
+6 — Peripherals & VMs,SensorDataService,Sensor Data Service,Manual,Delivers raw sensor data to apps. Safe on desktops.
+6 — Peripherals & VMs,PenService,Pen Service (Per-User),Manual,Handles stylus/Surface Pen tail-button shortcuts. Safe without stylus.
+6 — Peripherals & VMs,SEMgrSvc,Payments and NFC/SE Manager,Manual,Manages NFC tap-to-pay and secure elements. Safe without NFC.
+6 — Peripherals & VMs,lfsvc,Geolocation Service,Manual (Trigger),"Tracks device location for Maps, Weather, Find My Device. Safe to disable."
+6 — Peripherals & VMs,tzautoupdate,Auto Time Zone Updater,Disabled / Manual,Auto-changes time zone based on location. Safe to disable.
+6 — Peripherals & VMs,autotimesvc,Cellular Time,Manual (Trigger),Sets clock from mobile carrier network. Safe without cellular.
+6 — Peripherals & VMs,WpcMonSvc,Parental Controls,Manual,Enforces Microsoft Family Safety limits. Safe if unused.
+6 — Peripherals & VMs,NaturalAuthentication,Natural Authentication,Manual (Trigger),Powers Dynamic Lock (Bluetooth proximity auto-lock). Safe if unused.
+6 — Peripherals & VMs,PhoneSvc,Phone Service,Manual (Trigger),Manages telephony state for SIM/Phone Link calls. Safe if unused.
+6 — Peripherals & VMs,TapiSrv,Telephony,Manual,TAPI voice/modem call APIs. Safe if not using dial-up/TAPI.
+6 — Peripherals & VMs,SmsRouter,Microsoft Windows SMS Router Service,Manual (Trigger),Routes SMS messages from cellular modems. Safe without cellular.
+7 — Enterprise & Legacy,TermService,Remote Desktop Services,Manual,Allows incoming Remote Desktop (RDP) connections. Safe if not hosting RDP.
+7 — Enterprise & Legacy,SessionEnv,Remote Desktop Configuration,Manual,Configures RDP sessions and virtual channels. Safe without RDP.
+7 — Enterprise & Legacy,UmRdpService,Remote Desktop UserMode Port Redirector,Manual,Redirects local drives/printers inside RDP sessions. Safe without RDP.
+7 — Enterprise & Legacy,WinRM,Windows Remote Management,Manual,WS-Management protocol for PowerShell Remoting. Safe unless using remote PS.
+7 — Enterprise & Legacy,RemoteRegistry,Remote Registry,Disabled,Allows remote machines to edit your registry. Keep disabled.
+7 — Enterprise & Legacy,RemoteAccess,Routing and Remote Access,Disabled,Turns PC into a LAN/VPN router. Keep disabled.
+7 — Enterprise & Legacy,ssh-agent,OpenSSH Authentication Agent,Disabled,Holds SSH private keys for Git/SSH auth. Enable only if using Windows OpenSSH.
+7 — Enterprise & Legacy,Netlogon,Netlogon,Manual,Authenticates PC against Active Directory domain controllers. Safe off-domain.
+7 — Enterprise & Legacy,KtmRm,KtmRm for Distributed Transaction Coord.,Manual (Trigger),Coordinates transactions between MSDTC and Kernel Transaction Manager. Safe on home PCs.
+7 — Enterprise & Legacy,AppMgmt,Application Management,Manual,Deploys software via Active Directory Group Policy. Safe off-domain.
+7 — Enterprise & Legacy,EntAppSvc,Enterprise App Management Service,Manual,Manages enterprise sideloaded apps. Safe on personal PCs.
+7 — Enterprise & Legacy,DmEnrollmentSvc,Device Management Enrollment Service,Manual,Enrolls device into MDM (Intune/workplace management). Safe on personal PCs.
+7 — Enterprise & Legacy,dmwappushservice,Device Management WAP Push Routing,Manual (Trigger),Routes MDM WAP push messages (also linked to telemetry). Safe on personal PCs.
+7 — Enterprise & Legacy,WManSvc,Windows Management Service,Manual,Performs enterprise device management tasks. Safe on personal PCs.
+7 — Enterprise & Legacy,AssignedAccessManagerSvc,AssignedAccessManager Service,Manual / Auto,Powers single-app Kiosk Mode. Safe on personal PCs.
+7 — Enterprise & Legacy,shpamsvc,Shared PC Account Manager,Disabled,Manages multi-user school/shared PC profiles. Keep disabled.
+7 — Enterprise & Legacy,embeddedmode,Embedded Mode,Manual (Trigger),Allows background apps in IoT/embedded mode. Safe on desktop PCs.
+7 — Enterprise & Legacy,DialogBlockingService,DialogBlockingService,Disabled,Suppresses UI pop-ups on embedded/kiosk devices. Keep disabled.
+7 — Enterprise & Legacy,PeerDistSvc,BranchCache,Manual,Caches WAN files across local office subnets. Safe on home PCs.
+7 — Enterprise & Legacy,CscService,Offline Files,Manual (Trigger),Caches network share files locally when offline. Safe if not using Offline Files.
+7 — Enterprise & Legacy,WorkFolders,Work Folders,Manual,Syncs corporate file shares to user devices. Safe on personal PCs.
+7 — Enterprise & Legacy,MSiSCSI,Microsoft iSCSI Initiator Service,Manual,Connects to SAN/NAS block storage over IP. Safe unless using iSCSI.
+7 — Enterprise & Legacy,SNMPTRAP,SNMP Trap,Manual,Receives SNMP network monitoring traps. Safe on home PCs.
+7 — Enterprise & Legacy,WEPHOSTSVC,Windows Encryption Provider Host,Manual,Brokers third-party disk encryption providers. Safe unless using 3rd-party FDE.
+7 — Enterprise & Legacy,HgClientService,Host Guardian Client Service,Manual (Trigger),Attests guarded Hyper-V hosts in enterprise datacenters. Safe on personal PCs.
+7 — Enterprise & Legacy,SCardSvr,Smart Card,Manual,Manages smart-card reader access (CAC/PIV/YubiKey PIV). Safe without smart cards.
+7 — Enterprise & Legacy,ScDeviceEnum,Smart Card Device Enumeration Service,Manual (Trigger),Creates software device nodes for smart card readers. Safe without smart cards.
+7 — Enterprise & Legacy,SCPolicySvc,Smart Card Removal Policy,Manual,Locks desktop when a smart card is removed. Safe without smart cards.
+7 — Enterprise & Legacy,AxInstSV,ActiveX Installer,Manual,Validates legacy IE ActiveX installations. Safe to disable.
+7 — Enterprise & Legacy,AJRouter,AllJoyn Router Service,Manual (Trigger),Deprecated IoT local-network routing protocol. Safe to disable.
+7 — Enterprise & Legacy,Fax,Fax,Manual,Sends and receives analog faxes. Safe to disable.
+7 — Enterprise & Legacy,Browser,Computer Browser,Manual (Trigger),Legacy SMBv1 network list browser. Safe to disable.
+7 — Enterprise & Legacy,RpcLocator,Remote Procedure Call (RPC) Locator,Manual,Obsolete Windows 2000/XP RPC name service. Safe to disable.
+7 — Enterprise & Legacy,NetTcpPortSharing,Net.Tcp Port Sharing Service,Disabled,Shares TCP ports across WCF .NET services. Keep disabled.
+7 — Enterprise & Legacy,WPDBusEnum,Portable Device Enumerator Service,Manual (Trigger),Applies Group Policy to MTP phones/media players. Safe to disable.
+7 — Enterprise & Legacy,WebClient,WebClient,Manual (Trigger),Allows mounting WebDAV folders over HTTP. Safe unless using WebDAV.
+7 — Enterprise & Legacy,Wisvc,Windows Insider Service,Manual (Trigger),Manages Windows Insider preview builds. Safe if not an Insider.
+7 — Enterprise & Legacy,MixedRealityOpenXRSvc,Windows Mixed Reality OpenXR,Manual,Legacy WMR VR runtime (deprecated in Win11 24H2+). Safe to disable.
+7 — Enterprise & Legacy,perceptionsimulation,Windows Perception Simulation,Manual,Spatial perception simulator for HoloLens/WMR. Safe to disable.
+7 — Enterprise & Legacy,spectrum,Windows Perception Service,Manual (Trigger),Spatial mapping/tracking for HoloLens/WMR. Safe to disable.
+7 — Enterprise & Legacy,WarpJITSvc,WarpJITSvc,Manual (Trigger),Software-rasterized DirectX JIT helper. Safe to leave Manual.
+7 — Enterprise & Legacy,dcsvc,Declared Configuration Service,Manual (Trigger),Enterprise MDM desired-state configuration. Safe on personal PCs.
+7 — Enterprise & Legacy,WalletService,WalletService,Manual,Deprecated Microsoft Wallet backend. Safe to disable.
+8 — Telemetry & Xbox,CDPSvc,Connected Devices Platform Service,"Auto (Delayed, Trigger)","Cross-device Nearby Sharing, Phone Link, and app handoff. Breaks Nearby Share/Phone Link."
+8 — Telemetry & Xbox,CDPUserSvc,Connected Devices Platform User (Per-User),Auto,"Per-user cross-device control (mobile, Xbox, nearby share). Safe to disable."
+8 — Telemetry & Xbox,OneSyncSvc,Sync Host (Per-User),Auto (Delayed),"Syncs Windows Mail, Calendar, and People apps. Safe if using webmail/Thunderbird."
+8 — Telemetry & Xbox,UserDataSvc,User Data Access (Per-User),Manual,"Provides UWP apps access to contacts, calendar, messages. Safe if unused."
+8 — Telemetry & Xbox,UnistoreSvc,User Data Storage (Per-User),Manual,Stores structured contact/calendar data for inbox UWP apps. Safe if unused.
+8 — Telemetry & Xbox,PimIndexMaintenanceSvc,Contact Data (Per-User),Manual,Indexes People/Contacts data for UWP search. Safe to disable.
+8 — Telemetry & Xbox,MessagingService,Messaging Service (Per-User),Manual,Text messaging backend for UWP apps. Safe to disable.
+8 — Telemetry & Xbox,DsSvc,Data Sharing Service,Manual (Trigger),Brokers data sharing between UWP apps. Safe to disable.
+8 — Telemetry & Xbox,FileSyncHelper,FileSyncHelper,Manual (Trigger),Cloud file-sync provider helper (OneDrive). Safe if not using OneDrive.
+8 — Telemetry & Xbox,MapsBroker,Downloaded Maps Manager,Auto (Delayed),Downloads offline maps for the Windows Maps app. Safe to disable.
+8 — Telemetry & Xbox,DiagTrack,Connected User Experiences & Telemetry,Auto,Collects and uploads Windows usage/diagnostic telemetry. Safe to disable (stops telemetry).
+8 — Telemetry & Xbox,diagnosticshub.standardcollector.service,Diagnostics Hub Standard Collector,Manual,Visual Studio/ETW diagnostic collector. Safe unless profiling in VS.
+8 — Telemetry & Xbox,RetailDemo,Retail Demo Service,Manual,Runs in-store kiosk demo loops at electronics retailers. Safe to disable.
+8 — Telemetry & Xbox,BcastDVRUserService,Game DVR and Broadcast User (Per-User),Manual,Powers Xbox Game Bar recording and clips. Safe if not using Game Bar.
+8 — Telemetry & Xbox,GameInputSvc,GameInput Service,Manual,Unified input driver for Xbox controllers and gamepads. Keep if using controllers.
+8 — Telemetry & Xbox,GamingServices,Gaming Services,Auto,Required backend for PC Game Pass and Xbox app installs. Safe if not using Xbox/Game Pass.
+8 — Telemetry & Xbox,GamingServicesNet,Gaming Services Net,Manual,Network driver service for Xbox PC Game Pass titles. Safe if not using Xbox/Game Pass.
+8 — Telemetry & Xbox,XboxGipSvc,Xbox Accessory Management Service,Manual,Manages Xbox wireless dongles and controller firmware. Safe without Xbox accessories.
+8 — Telemetry & Xbox,XblAuthManager,Xbox Live Auth Manager,Manual,Signs into Xbox Live accounts for Store/Xbox games. Safe if not playing Xbox titles.
+8 — Telemetry & Xbox,XblGameSave,Xbox Live Game Save,Manual,Cloud save syncing for Xbox Live games. Safe if not playing Xbox titles.
+8 — Telemetry & Xbox,XboxNetApiSvc,Xbox Live Networking Service,Manual,Multiplayer/Teredo networking API for Xbox Live games. Safe if not playing Xbox titles.

@@ -1,14 +1,25 @@
-# Ignore everything by default
-*
-.*
+# PyInstaller build artifacts
+build/
+dist/
+*.spec
 
-# Whitelist allowed repository files
-!README.md
-!.gitignore
-!win-services-tui.py
-!requirements.txt
-
-# Ensure bytecode and caches remain ignored even inside whitelisted patterns
+# Python cache
 __pycache__/
-*.pyc
-*.pyo
+*.py[cod]
+
+# IDE/editor
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+Thumbs.db
+Desktop.ini
+
+# Runtime data (generated at run-time, not source)
+backups/
+logs/
+
+# Chat exports / scratch notes
+services-categories.md
