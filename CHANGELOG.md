@@ -1,6 +1,15 @@
 # Changelog
 
-## [Unreleased] — 2026-12-11
+## [1.1.0] — 2026-12-17
+
+### Added
+- **Search (`/`)** across service names and descriptions; `ENTER` jumps to next match (wraps), `ESC` exits.
+- **build.ps1 / build.bat**: compile to a standalone exe with PyInstaller (`--onefile --uac-admin`).
+
+### Fixed
+- **Screen flicker while navigating**: frames are buffered and written once with per-line erase instead of a full-screen clear on every keypress.
+
+## 2026-12-11 (previously Unreleased)
 
 ### Added
 - **Non-blocking start/stop** (`toggle_run_state`): sc start/stop runs in a background `threading.Thread`; the UI remains responsive during the operation. Live `"Starting…"` / `"Stopping…"` / `"Timeout"` / `"Failed"` feedback in the status bar. Busy-guard prevents queuing overlapping ops.

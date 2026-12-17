@@ -720,8 +720,9 @@ class ServicesTUI:
         msvcrt.getch()
 
     def render(self):
-        # Clear screen and reset cursor to home
-        sys.stdout.write("\033[2J\033[H")
+        # Build the whole frame in memory and emit it in one write (no full-screen clear)
+        out = []
+        out.append("\033[H")
 
         # Cache terminal size once per frame to avoid two syscalls and size-change races
         try:
@@ -737,18 +738,18 @@ class ServicesTUI:
         running_count = sum(1 for s in self.services if s["state"] == "Running")
 
         # Draw Header with inline color-coding for the legend
-        sys.stdout.write(f"{INVERT} Services Manager TUI - Colorful Edition - HELP: {RESET}\n")
-        sys.stdout.write(" Use UP/DOWN arrows to navigate,\n")
-        sys.stdout.write(
+        out.append(f"{INVERT} Services Manager TUI - Colorful Edition - HELP: {RESET}\n")
+        out.append(" Use UP/DOWN arrows to navigate,\n")
+        out.append(
             f" SPACEBAR to change startup mode ({GREEN}Auto{RESET}/{CYAN}Delayed{RESET}"
             f"/{YELLOW}Manual{RESET}/{RED}Disabled{RESET}/{MAGENTA}Boot/System{RESET})\n"
         )
-        sys.stdout.write(f" S to cycle sort modes: [Name -> Running -> Startup-type] (Current: {self.sort_mode})\n")
-        sys.stdout.write(" R/ENTER to start/stop service (* = running)  |  D = detail pane  |  F5 = refresh\n")
-        sys.stdout.write(" 1-5 to LOAD profile | SHIFT+1-5 to SAVE profile  |  T to cycle tier filter  |  Q = quit\n")
-        sys.stdout.write(" / to search (name/description; ENTER = next match, ESC = exit)\n")
+        out.append(f" S to cycle sort modes: [Name -> Running -> Startup-type] (Current: {self.sort_mode})\n")
+        out.append(" R/ENTER to start/stop service (* = running)  |  D = detail pane  |  F5 = refresh\n")
+        out.append(" 1-5 to LOAD profile | SHIFT+1-5 to SAVE profile  |  T to cycle tier filter  |  Q = quit\n")
+        out.append(" / to search (name/description; ENTER = next match, ESC = exit)\n")
         t = TIER_COLORS
-        sys.stdout.write(
+        out.append(
             f" Tiers: {t[1]}[1]{RESET}=Core  {t[2]}[2]{RESET}=Security  {t[3]}[3]{RESET}=Network"
             f"  {t[4]}[4]{RESET}=Shell  {t[5]}[5]{RESET}=Updates  {t[6]}[6]{RESET}=Peripherals"
             f"  {t[7]}[7]{RESET}=Enterprise  {t[8]}[8]{RESET}=Telemetry/Xbox\n"
@@ -757,13 +758,13 @@ class ServicesTUI:
         # Status / search bar
         if self.search_active:
             status_suffix = f"  [{self.search_status}]" if self.search_status else ""
-            sys.stdout.write(f" {YELLOW}Search: {self.search_query}_{RESET}{status_suffix}\n")
+            out.append(f" {YELLOW}Search: {self.search_query}_{RESET}{status_suffix}\n")
         elif self._status_msg:
             pending_tag = f"{YELLOW}[…] {RESET}" if self._pending_op else ""
             msg_line = f" {pending_tag}{self._status_msg}"
-            sys.stdout.write(msg_line[:term_cols - 1] + "\n")
+            out.append(msg_line[:term_cols - 1] + "\n")
         else:
-            sys.stdout.write("\n")
+            out.append("\n")
 
         # Column header bar
         tier_tag = f"Tier [{self._tier_filter}]" if self._tier_filter is not None else ""
@@ -774,7 +775,7 @@ class ServicesTUI:
             f" --- {total} shown / {len(self.services)} total --- {running_count} running --- "
         )
         raw_bar = header_text[:term_cols - 1].ljust(term_cols - 1, "-")
-        sys.stdout.write(f"{INVERT}{raw_bar}{RESET}{filter_part}\n")
+        out.append(f"{INVERT}{raw_bar}{RESET}{filter_part}\n")
 
         # Scroll math
         if self.selected_idx < self.scroll_offset:
@@ -810,7 +811,7 @@ class ServicesTUI:
             desc_col = srv["desc"][:max_desc_len]
 
             # Line 1: tier flag + name + description
-            sys.stdout.write(f"{prefix}{tier_badge} {color}{name_col} {desc_col}{RESET}\n")
+            out.append(f"{prefix}{tier_badge} {color}{name_col} {desc_col}{RESET}\n")
 
             # Line 2: Requires + resource metrics
             dep_content = srv["dependencies"] if srv["dependencies"] else "None"
@@ -827,8 +828,10 @@ class ServicesTUI:
                 max_dep_len = max(5, term_cols - 19)
                 line2_content = f"      (Requires: {dep_content[:max_dep_len]})"
 
-            sys.stdout.write(f"{color}{line2_content[:term_cols - 1]}{RESET}\n")
+            out.append(f"{color}{line2_content[:term_cols - 1]}{RESET}\n")
 
+        frame = "".join(out).replace("\n", "\033[K\n") + "\033[J"
+        sys.stdout.write(frame)
         sys.stdout.flush()
 
     def run(self):
