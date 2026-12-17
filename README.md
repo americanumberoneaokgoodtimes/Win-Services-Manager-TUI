@@ -14,7 +14,7 @@ A fast, interactive, keyboard-driven Windows Services Manager Terminal User Inte
   - *Maintains active cursor selection across sort reorderings.*
 - **Granular Per-Service Resource Telemetry**: Displays concrete resource impact after each service's dependency entry:
   ```text
-  (Dependents: LanmanWorkstation) MEM: 66 MB, CPU: (60min) 0.03, THREADS: 5, IO: 589108, CONNECTIONS: 4, NICE: HIGH
+  (Requires: LanmanWorkstation) MEM: 66 MB, CPU: (60min) 0.03, THREADS: 5, IO: 589108, CONNECTIONS: 4, NICE: HIGH
   ```
   - **`MEM`**: Memory Working Set (RSS) in megabytes.
   - **`CPU: (60min)`**: Average CPU utilization percentage over the last 60 minutes (or elapsed process uptime).
@@ -23,9 +23,14 @@ A fast, interactive, keyboard-driven Windows Services Manager Terminal User Inte
   - **`CONNECTIONS`**: Active socket count.
   - **`NICE`**: Process priority class name (`NORMAL`, `HIGH`, `BELOW_NORMAL`, `ABOVE_NORMAL`, `IDLE`, `REALTIME`).
 - **Container Footprint Attribution**: Automatically prorates memory, CPU time, and handle counts for services co-hosted in shared `svchost.exe` or `lsass.exe` instances so individual services are not falsely charged for the entire container.
+- **Flicker-free rendering**: each frame is built in memory and written in a single operation (no full-screen clear), so holding UP/DOWN does not flicker.
+- **Search (`/`)**: query across service names and descriptions; `ENTER` jumps to the next match (wraps), `ESC` exits.
+- **Tier flags**: `[1]`-`[8]` criticality badge before each service name (Core OS to Telemetry/Xbox) with a `T` tier filter.
+- **Detail pane (`D`)** and **refresh (`F5`)**.
+- **Profiles**: save/load startup-mode snapshots in 5 slots.
 - **In-Place Service Management**:
   - Toggle startup mode directly via `sc config`.
-  - Start or stop services with immediate UI state refresh.
+  - Start or stop services without blocking the UI (runs in a background thread with live status-bar feedback).
   - Automatic Windows UAC privilege elevation check upon launch.
 
 ---
@@ -37,7 +42,13 @@ A fast, interactive, keyboard-driven Windows Services Manager Terminal User Inte
 | **`UP` / `DOWN`** | Navigate | Move cursor up and down through the service list with automatic scrolling. |
 | **`SPACEBAR`** | Toggle Startup Type | Cycle startup mode: `Auto` $\to$ `Delayed` $\to$ `Manual` $\to$ `Disabled`. |
 | **`S`** | Cycle Sort Mode | Switch list order: `Name` $\to$ `Running` $\to$ `Startup-type`. |
-| **`R` / `ENTER`** | Start / Stop Service | Starts a stopped service or stops a running service (`*` designates running). |
+| **`R` / `ENTER`** | Start / Stop Service | Starts a stopped service or stops a running service (`*` designates running). In search mode, `ENTER` jumps to the next match instead. |
+| **`/`** | Search | Search service names and descriptions. Type a query, `ENTER` = next match, `BACKSPACE` edits, `ESC` exits search. |
+| **`D`** | Detail pane | Full-screen detail for the selected service; any key returns. |
+| **`T`** | Tier filter | Cycle filter: all, tier 1 ... tier 8, all. |
+| **`F5`** | Refresh | Reload services, dependencies, and metrics. |
+| **`1`-`5`** | Load profile | Apply saved startup modes from the slot. |
+| **`SHIFT+1`-`5`** | Save profile | Save current startup modes to the slot. |
 | **`Q`** | Quit | Clears the terminal and exits cleanly. |
 
 ---
@@ -48,6 +59,8 @@ A fast, interactive, keyboard-driven Windows Services Manager Terminal User Inte
 Win-Services-Manager-TUI/
 ├── win-services-tui.py        # All-in-one standalone TUI application
 ├── requirements.txt           # Python dependencies (psutil)
+├── build.ps1 / build.bat      # Build standalone exe (PyInstaller) -> dist\win-services-tui.exe
+├── CHANGELOG.md               # Release notes
 └── README.md                  # Project documentation & usage guide
 ```
 
@@ -59,6 +72,12 @@ Win-Services-Manager-TUI/
 - **Operating System**: Windows 10, Windows 11, or Windows Server (x64)
 - **Python**: Python 3.8 or newer
 - **Permissions**: Administrator privileges are recommended to inspect all system processes and modify service configurations. The script will automatically trigger a Windows UAC prompt if elevation is needed.
+
+### Build a standalone executable
+
+```powershell
+.\build.ps1      # or build.bat; output: dist\win-services-tui.exe (prompts for UAC on launch)
+```
 
 ### Clone and Run
 
@@ -84,7 +103,7 @@ Because Windows does not retain historical kernel CPU timeseries per process wit
 $$\text{cpu\_percent} = \frac{\text{user\_seconds} + \text{kernel\_seconds}}{\min(3600\text{s}, \text{uptime})} \times 100$$
 
 ### 2. Shared Container (`svchost.exe`) Attribution
-Windows bundles certain system services into shared `svchost.exe` instances. Rather than attributing the host's entire Working Set RAM or handle table to every hosted service, `service_load.py` groups services by PID and divides the container footprint evenly across active hosted services.
+Windows bundles certain system services into shared `svchost.exe` instances. Rather than attributing the host's entire Working Set RAM or handle table to every hosted service, `ServiceLoadMonitor` groups services by PID and divides the container footprint evenly across active hosted services.
 
 ### 3. Native Speed
 Process and service enumeration leverages `psutil` C-level bindings, retrieving the entire running system state in under 50 milliseconds without polling lag.
