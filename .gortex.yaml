@@ -1,0 +1,15 @@
+architecture:
+  severity: error
+  layers:
+    tui:
+      paths: ["Win_Services_agy/win-services-tui.py"]
+      allow: ["domain"]
+    domain:
+      paths:
+        - "Win_Services_agy/service_sorter.py"
+        - "Win_Services_agy/service_load.py"
+        - "Win_Services_agy/service_manager.py"
+      allow: []
+    tests:
+      paths: ["Win_Services_agy/tests/**"]
+      allow: ["tui", "domain"]

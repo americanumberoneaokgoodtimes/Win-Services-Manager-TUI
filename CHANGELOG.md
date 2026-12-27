@@ -1,5 +1,28 @@
 # Changelog
 
+## [2.1.0] — 2026-12-27
+
+### Changed
+- **Modularized TUI & Backend**: Removed duplicated `ServiceSorter` and `ServiceLoadMonitor` classes from `win-services-tui.py`, importing them from `service_sorter.py` and `service_load.py` with reconciled `threads` and `conns` proration.
+- **Extracted `service_manager.py`**: Moved PowerShell CIM inventory queries and `sc` configuration/state commands into `WindowsServiceManager`.
+- **Decomposed `ServicesTUI.render`, `ServicesTUI.run`, and `ServiceLoadMonitor.fetch_metrics`**: Extracted `_render_header`, `_render_status_bar`, `_render_service_row`, `_cycle_tier_filter`, `_handle_key`, and `_collect_process_metrics`.
+
+### Fixed
+- **SAST `CWE-78`**: Replaced `os.system('')` VT100 initialization with Win32 `ctypes.windll.kernel32.SetConsoleMode`.
+- **Silent profile-directory error**: `_ensure_profile_dir` now catches `OSError` and reports failures in `_status_msg`.
+
+### Changed (UI Polish & Responsiveness)
+- **Non-blocking `load_profile`**: Applying a profile (`1`-`5`) now runs in a background thread with `_pending_op` busy-guard and live status-bar progress.
+- **Status bar & tier-filter header alignment**: Fixed column header line-wrapping when a tier filter is active and prevented ANSI `RESET` truncation on narrow terminals.
+- **`F5` refresh feedback**: Status bar now updates to `"Refreshed (N services)"` after reload completes.
+
+### Added
+- **Fast navigation**: `PageUp`, `PageDown`, `Home`, and `End` keys in the service list.
+- **Unit tests** (`tests/test_win_services.py`) covering sorting, shared-`svchost` metric proration, `WindowsServiceManager`, non-blocking `load_profile`, status-bar width/ANSI integrity, and TUI navigation/filter/search/Boot-System guards.
+- **Architecture rules** (`.gortex.yaml`) and developer status doc (`STATE.md`).
+
+---
+
 ## [1.1.0] — 2026-12-17
 
 ### Added

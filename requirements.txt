@@ -1,1 +1,10 @@
+# Verified runtime: Python 3.10.11 (supports Python >= 3.8 on Windows 10/11/Server)
 psutil>=5.9.0
+
+# Optional build dependency (for build.ps1 / build.bat standalone executable):
+# pyinstaller
+
+# Non-pip system dependencies (built into Windows):
+# - powershell.exe (Get-Service, Get-CimInstance Win32_Service)
+# - sc.exe (Service Control Manager configuration & start/stop)
+# - kernel32.dll / shell32.dll (VT100 console mode & UAC elevation via ctypes)

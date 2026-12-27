@@ -23,3 +23,10 @@ logs/
 
 # Chat exports / scratch notes
 services-categories.md
+
+# Local agent harness directories
+.claude/
+.gemini/
+.opencode/
+opencode.json
+CLAUDE.md
