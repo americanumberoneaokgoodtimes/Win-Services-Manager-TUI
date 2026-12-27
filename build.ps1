@@ -29,6 +29,7 @@ python -m PyInstaller `
     --uac-admin `
     --name $Name `
     --specpath build `
+    --paths $PSScriptRoot `
     --hidden-import psutil `
     $Script
 if ($LASTEXITCODE -ne 0) { throw "PyInstaller build failed." }

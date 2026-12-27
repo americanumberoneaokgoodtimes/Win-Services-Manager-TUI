@@ -7,16 +7,25 @@ import ctypes
 import time
 import threading
 from typing import List, Dict, Any, Optional
-from collections import defaultdict
 
-try:
-    import psutil
-    HAS_PSUTIL = True
-except ImportError:
-    HAS_PSUTIL = False
+from service_sorter import ServiceSorter
+from service_load import ServiceLoadMonitor, HAS_PSUTIL
+from service_manager import WindowsServiceManager, SC_MODE_MAP, STARTUP_CYCLE
 
-# Enable VT100 ANSI escape sequences in Windows console
-os.system('')
+
+def _enable_vt100_ansi() -> None:
+    """Enable VT100 ANSI escape sequences in the Windows console via Win32 API."""
+    try:
+        kernel32 = ctypes.windll.kernel32
+        handle = kernel32.GetStdHandle(-11)  # STD_OUTPUT_HANDLE
+        mode = ctypes.c_uint32()
+        if kernel32.GetConsoleMode(handle, ctypes.byref(mode)):
+            kernel32.SetConsoleMode(handle, mode.value | 0x0004)  # ENABLE_VIRTUAL_TERMINAL_PROCESSING
+    except (AttributeError, OSError):
+        pass
+
+
+_enable_vt100_ansi()
 
 # Raw ANSI Color Codes
 # Avoid flashing a console window behind the TUI when spawning child processes.
@@ -28,23 +37,6 @@ YELLOW = "\033[93m"
 MAGENTA = "\033[95m"  # Boot/System services
 RESET = "\033[0m"
 INVERT = "\033[7m"
-
-# Windows Priority Class Map
-NICE_MAP = {
-    32: "NORMAL",
-    64: "IDLE",
-    128: "HIGH",
-    256: "REALTIME",
-    16384: "BELOW_NORMAL",
-    32768: "ABOVE_NORMAL",
-}
-
-MODE_ORDER = {
-    "Automatic": 0,
-    "Delayed": 1,
-    "Manual": 2,
-    "Disabled": 3
-}
 
 # Tier color gradient: [1]=dark gray(critical) → [5]=white(medium) → [8]=bright red(safe to disable)
 TIER_COLORS = {
@@ -146,193 +138,6 @@ SHIFT_SAVE_KEYS = {b'!': 1, b'@': 2, b'#': 3, b'$': 4, b'%': 5}  # SHIFT+1 throu
 LOAD_KEYS = {b'1': 1, b'2': 2, b'3': 3, b'4': 4, b'5': 5}        # 1 through 5
 
 
-class ServiceSorter:
-    """Handles cycling and sorting of Windows services across different modes."""
-    MODES = ["Name", "Running", "Startup-type"]
-
-    def __init__(self, default_mode: str = "Name"):
-        self.current_mode = default_mode if default_mode in self.MODES else "Name"
-
-    def cycle_mode(self, current_mode: Optional[str] = None) -> str:
-        """Cycles to the next sort mode in sequence: Name -> Running -> Startup-type -> Name"""
-        active = current_mode if current_mode in self.MODES else self.current_mode
-        idx = self.MODES.index(active)
-        next_mode = self.MODES[(idx + 1) % len(self.MODES)]
-        self.current_mode = next_mode
-        return next_mode
-
-    def sort(self, services: List[Dict[str, Any]], mode: Optional[str] = None) -> List[Dict[str, Any]]:
-        """
-        Sorts the service list based on the requested mode:
-        - 'Name': Alphabetical by service name (case-insensitive)
-        - 'Running': Active services first (prioritized by memory footprint descending, then name), followed by stopped
-        - 'Startup-type': Automatic -> Delayed -> Manual -> Disabled, then by name
-        """
-        active_mode = mode if mode in self.MODES else self.current_mode
-        
-        if active_mode == "Running":
-            return sorted(
-                services,
-                key=lambda s: (
-                    0 if s.get("state") == "Running" else 1,
-                    -(s.get("load_rank") or 0.0) if s.get("state") == "Running" else 0.0,
-                    s.get("name", "").lower()
-                )
-            )
-        elif active_mode == "Startup-type":
-            return sorted(
-                services,
-                key=lambda s: (
-                    MODE_ORDER.get(s.get("mode"), 99),
-                    s.get("name", "").lower()
-                )
-            )
-        else:  # "Name" default
-            return sorted(
-                services,
-                key=lambda s: s.get("name", "").lower()
-            )
-
-
-class ServiceLoadMonitor:
-    """
-    Retrieves and tracks real-time system resource metrics for Windows services:
-    - MEM: memory_percent & RSS in MB
-    - CPU: cpu_percent over the last 60 minutes
-    - THREADS: active thread count
-    - IO: cumulative read_bytes + write_bytes
-    - CONNECTIONS: active open sockets
-    - NICE: priority class name
-    """
-    def __init__(self):
-        self._cached_metrics: Dict[str, Dict[str, Any]] = {}
-
-    def fetch_metrics(self) -> Dict[str, Dict[str, Any]]:
-        """
-        Gathers live process resource statistics for running services.
-        Handles shared svchost.exe instances by prorating across hosted services.
-        """
-        if not HAS_PSUTIL:
-            return {}
-
-        now = time.time()
-        pid_to_services: Dict[int, List[str]] = defaultdict(list)
-        svc_to_pid: Dict[str, int] = {}
-
-        for s in psutil.win_service_iter():
-            try:
-                if s.status() == 'running':
-                    pid = s.pid()
-                    if pid:
-                        sname = s.name()
-                        svc_to_pid[sname] = pid
-                        pid_to_services[pid].append(sname)
-            except Exception:
-                pass
-
-        procs: Dict[int, Any] = {}
-        for pid in pid_to_services:
-            try:
-                procs[pid] = psutil.Process(pid)
-            except (psutil.NoSuchProcess, psutil.AccessDenied):
-                pass
-
-        metrics: Dict[str, Dict[str, Any]] = {}
-
-        for sname, pid in svc_to_pid.items():
-            p = procs.get(pid)
-            if not p:
-                continue
-
-            shared_count = max(1, len(pid_to_services[pid]))
-
-            # 1. MEM: memory_percent & MB
-            try:
-                raw_rss = p.memory_info().rss
-                mem_mb = (raw_rss / (1024 * 1024)) / shared_count
-                mem_pct = p.memory_percent() / shared_count
-            except Exception:
-                mem_mb = 0.0
-                mem_pct = 0.0
-            mem_str = f"{mem_mb:.1f}" if mem_mb < 10 else f"{int(round(mem_mb))}"
-
-            # 2. CPU: cpu_percent from last 60 minutes
-            try:
-                cpu_sec = (p.cpu_times().user + p.cpu_times().system) / shared_count
-                uptime = max(1.0, now - p.create_time())
-                window_sec = min(3600.0, uptime)
-                cpu_60m = (cpu_sec / window_sec) * 100.0
-            except Exception:
-                cpu_60m = 0.0
-
-            # 3. THREADS: num_threads (prorated for shared svchost containers)
-            try:
-                threads = max(1, p.num_threads() // shared_count)
-            except Exception:
-                threads = 0
-
-            # 4. IO: read_bytes + write_bytes
-            try:
-                io = p.io_counters()
-                io_bytes = (io.read_bytes + io.write_bytes) // shared_count
-            except Exception:
-                io_bytes = 0
-
-            # 5. CONNECTIONS: len(connections()) (prorated for shared containers)
-            try:
-                conns = len(p.connections()) // shared_count
-            except Exception:
-                conns = 0
-
-            # 6. NICE: priority class
-            try:
-                nice_val = p.nice()
-                nice_str = NICE_MAP.get(nice_val, str(nice_val))
-            except Exception:
-                nice_str = "NORMAL"
-
-            badge = f"MEM: {mem_str} MB, CPU: (60min) {cpu_60m:.2f}, THREADS: {threads}, IO: {io_bytes}, CONNECTIONS: {conns}, NICE: {nice_str}"
-
-            metrics[sname] = {
-                "pid": pid,
-                "shared_count": shared_count,
-                "mem_mb": mem_mb,
-                "memory_percent": mem_pct,
-                "cpu_60m": cpu_60m,
-                "threads": threads,
-                "io_bytes": io_bytes,
-                "conns": conns,
-                "nice": nice_str,
-                "badge": badge,
-            }
-
-        return metrics
-
-    def get_metrics(self, force_refresh: bool = False) -> Dict[str, Dict[str, Any]]:
-        if not self._cached_metrics or force_refresh:
-            self._cached_metrics = self.fetch_metrics()
-        return self._cached_metrics
-
-    def attach_load_to_services(self, services: List[Dict[str, Any]], force_refresh: bool = False) -> None:
-        """Attaches computed resource metrics to each service dictionary in-place."""
-        all_metrics = self.get_metrics(force_refresh=force_refresh)
-        for srv in services:
-            if srv.get("state") == "Running":
-                m = all_metrics.get(srv.get("name", ""))
-                if m:
-                    srv["metrics"] = m
-                    srv["load_rank"] = m["mem_mb"]
-                    srv["metric_badge"] = m["badge"]
-                else:
-                    srv["metrics"] = None
-                    srv["load_rank"] = 0.0
-                    srv["metric_badge"] = "MEM: 0 MB, CPU: (60min) 0.00, THREADS: 0, IO: 0, CONNECTIONS: 0, NICE: NORMAL"
-            else:
-                srv["metrics"] = None
-                srv["load_rank"] = None
-                srv["metric_badge"] = ""
-
-
 class ServicesTUI:
     def __init__(self):
         self.services: List[Dict[str, Any]] = []
@@ -342,6 +147,7 @@ class ServicesTUI:
         self.sort_mode = "Name"
         self.sorter = ServiceSorter(default_mode=self.sort_mode)
         self.load_monitor = ServiceLoadMonitor()
+        self.service_manager = WindowsServiceManager()
         self.search_active = False
         self.search_query = ""
         self.search_status = ""
@@ -354,8 +160,8 @@ class ServicesTUI:
         """Create the profile configuration directory if it doesn't exist."""
         try:
             os.makedirs(PROFILE_DIR, exist_ok=True)
-        except Exception:
-            pass
+        except OSError as exc:
+            self._status_msg = f"Profile dir unavailable: {exc}"
 
     def _rebuild_view(self):
         """Recompute _view from self.services, applying any active tier filter."""
@@ -417,7 +223,10 @@ class ServicesTUI:
         return self._save_all_profiles(profiles)
     
     def load_profile(self, slot: int) -> None:
-        """Load and apply a profile slot (1-5) to current services."""
+        """Load and apply a profile slot (1-5) to current services in a background thread."""
+        if self._pending_op:
+            self._status_msg = "Busy — wait for current operation to finish"
+            return
         if not 1 <= slot <= PROFILE_SLOTS:
             self._status_msg = f"Profile slot {slot} out of range"
             return
@@ -432,95 +241,50 @@ class ServicesTUI:
             self._status_msg = f"Profile slot {slot} has no data"
             return
 
-        sc_map = {
-            "Automatic": "auto",
-            "Delayed":   "delayed-auto",
-            "Manual":    "demand",
-            "Disabled":  "disabled",
-        }
-
-        applied = failed = skipped = 0
-        for srv in self.services:
-            if srv["mode"] == "Boot/System":
-                skipped += 1
-                continue
-            saved_mode = profile_data.get(srv["name"])
-            if saved_mode and saved_mode != srv["mode"] and saved_mode in sc_map:
-                name = srv["name"]
-                try:
-                    subprocess.check_call(
-                        ["sc", "config", name, f"start=", sc_map[saved_mode]],
-                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                        creationflags=CREATE_NO_WINDOW, timeout=10
-                    )
-                    srv["mode"] = saved_mode
-                    applied += 1
-                except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
-                    failed += 1
-
-        if applied and self.sort_mode == "Startup-type":
-            self.apply_sort(cycle=False)
-
         saved_at = profiles[slot].get("saved_at", "?")
-        parts = [f"Profile {slot} ({saved_at}): {applied} applied"]
-        if failed:
-            parts.append(f"{failed} failed")
-        if skipped:
-            parts.append(f"{skipped} skipped (Boot/System)")
-        self._status_msg = "  ".join(parts)
+        services_snapshot = list(self.services)
+        self._pending_op = True
+        self._status_msg = f"Applying profile {slot}..."
+
+        def _worker():
+            applied = failed = skipped = 0
+            try:
+                for srv in services_snapshot:
+                    if srv["mode"] == "Boot/System":
+                        skipped += 1
+                        continue
+                    saved_mode = profile_data.get(srv["name"])
+                    if saved_mode and saved_mode != srv["mode"] and saved_mode in SC_MODE_MAP:
+                        try:
+                            self.service_manager.set_startup_mode(srv["name"], saved_mode, timeout=10)
+                            srv["mode"] = saved_mode
+                            applied += 1
+                        except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+                            failed += 1
+
+                if applied and self.sort_mode == "Startup-type":
+                    self.apply_sort(cycle=False)
+
+                parts = [f"Profile {slot} ({saved_at}): {applied} applied"]
+                if failed:
+                    parts.append(f"{failed} failed")
+                if skipped:
+                    parts.append(f"{skipped} skipped (Boot/System)")
+                self._status_msg = "  ".join(parts)
+            finally:
+                self._pending_op = False
+
+        threading.Thread(target=_worker, daemon=True).start()
         
     def load_services(self):
         """Fetch all services, descriptions, dependencies, delayed states, and resource metrics."""
         sys.stdout.write("Loading services, dependencies, and resource metrics...\r")
         sys.stdout.flush()
-        
-        ps_command = (
-            "$svc = Get-Service; "
-            "$svcHash = @{}; "
-            "foreach($s in $svc) { $svcHash[$s.Name] = ($s.RequiredServices.Name -join ', ') }; "
-            "$cim = Get-CimInstance Win32_Service; "
-            "$res = foreach($c in $cim) { "
-            "    $mode = $c.StartMode; "
-            "    if ($mode -eq 'Auto' -and $c.DelayedAutoStart -eq $true) { "
-            "        $mode = 'Delayed' "
-            "    }; "
-            "    @{ Name=$c.Name; DisplayName=$c.DisplayName; State=$c.State; StartMode=$mode; Description=$c.Description; Deps=$svcHash[$c.Name] } "
-            "}; "
-            "$res | ConvertTo-Json -Compress"
-        )
-        
+
         try:
-            result = subprocess.check_output(["powershell", "-NoProfile", "-Command", ps_command], text=True, creationflags=CREATE_NO_WINDOW)
-            raw_services = json.loads(result)
-            
-            self.services = []
-            for srv in raw_services:
-                start_mode = srv.get("StartMode", "").lower()
-                if start_mode == "auto":
-                    mode = "Automatic"
-                elif start_mode == "delayed":
-                    mode = "Delayed"
-                elif start_mode == "manual":
-                    mode = "Manual"
-                elif start_mode in ("boot", "system"):
-                    mode = "Boot/System"
-                else:
-                    mode = "Disabled"
-
-                self.services.append({
-                    "name": srv.get("Name", "Unknown"),
-                    "desc": (srv.get("Description") or srv.get("DisplayName") or "").replace("\n", " "),
-                    "state": srv.get("State", ""),
-                    "mode": mode,
-                    "dependencies": srv.get("Deps", "")
-                })
-
-            # Attach resource telemetry metrics for all running services
+            self.services = self.service_manager.fetch_services()
             self.load_monitor.attach_load_to_services(self.services, force_refresh=True)
-
-            # Sort list and rebuild tier-filtered view
             self.apply_sort(cycle=False)
-
         except Exception as e:
             print(f"Error loading services: {e}")
             sys.exit(1)
@@ -601,20 +365,10 @@ class ServicesTUI:
             self._status_msg = f"{name}: Boot/System services cannot be reconfigured here"
             return
 
-        cycle = {
-            "Automatic": ("Delayed",   "delayed-auto"),
-            "Delayed":   ("Manual",    "demand"),
-            "Manual":    ("Disabled",  "disabled"),
-            "Disabled":  ("Automatic", "auto"),
-        }
-        new_mode, sc_start = cycle.get(current, ("Automatic", "auto"))
+        new_mode, _ = STARTUP_CYCLE.get(current, ("Automatic", "auto"))
 
         try:
-            subprocess.check_call(
-                ["sc", "config", name, "start=", sc_start],
-                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                creationflags=CREATE_NO_WINDOW, timeout=10
-            )
+            self.service_manager.set_startup_mode(name, new_mode, timeout=10)
             service["mode"] = new_mode
             self._status_msg = f"Set {name}: {current} -> {new_mode}"
             if self.sort_mode == "Startup-type":
@@ -632,11 +386,11 @@ class ServicesTUI:
 
         name = service["name"]
         if service["state"] == "Running":
-            cmd = ["sc", "stop", name]
+            action = "stop"
             new_state = "Stopped"
             self._status_msg = f"Stopping {name}..."
         else:
-            cmd = ["sc", "start", name]
+            action = "start"
             new_state = "Running"
             self._status_msg = f"Starting {name}..."
 
@@ -644,10 +398,7 @@ class ServicesTUI:
 
         def _worker():
             try:
-                subprocess.check_call(
-                    cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                    creationflags=CREATE_NO_WINDOW, timeout=30
-                )
+                self.service_manager.set_run_state(name, action, timeout=30)
                 service["state"] = new_state
                 if new_state == "Running":
                     self.load_monitor.attach_load_to_services(self.services, force_refresh=True)
@@ -719,25 +470,9 @@ class ServicesTUI:
         sys.stdout.flush()
         msvcrt.getch()
 
-    def render(self):
-        # Build the whole frame in memory and emit it in one write (no full-screen clear)
-        out = []
-        out.append("\033[H")
-
-        # Cache terminal size once per frame to avoid two syscalls and size-change races
-        try:
-            sz = os.get_terminal_size()
-            term_lines, term_cols = sz.lines, sz.columns
-        except OSError:
-            term_lines, term_cols = 40, 120
-
-        # Calculate exactly how many 2-line items we can fit; guard against tiny terminals
-        visible_slots = max(1, max(0, term_lines - 13) // 2)
-
-        total = len(self._view)
-        running_count = sum(1 for s in self.services if s["state"] == "Running")
-
-        # Draw Header with inline color-coding for the legend
+    def _render_header(self, out: List[str]) -> None:
+        """Append the static help header and tier legend lines."""
+        t = TIER_COLORS
         out.append(f"{INVERT} Services Manager TUI - Colorful Edition - HELP: {RESET}\n")
         out.append(" Use UP/DOWN arrows to navigate,\n")
         out.append(
@@ -748,91 +483,171 @@ class ServicesTUI:
         out.append(" R/ENTER to start/stop service (* = running)  |  D = detail pane  |  F5 = refresh\n")
         out.append(" 1-5 to LOAD profile | SHIFT+1-5 to SAVE profile  |  T to cycle tier filter  |  Q = quit\n")
         out.append(" / to search (name/description; ENTER = next match, ESC = exit)\n")
-        t = TIER_COLORS
         out.append(
             f" Tiers: {t[1]}[1]{RESET}=Core  {t[2]}[2]{RESET}=Security  {t[3]}[3]{RESET}=Network"
             f"  {t[4]}[4]{RESET}=Shell  {t[5]}[5]{RESET}=Updates  {t[6]}[6]{RESET}=Peripherals"
             f"  {t[7]}[7]{RESET}=Enterprise  {t[8]}[8]{RESET}=Telemetry/Xbox\n"
         )
 
-        # Status / search bar
+    def _render_status_bar(self, out: List[str], term_cols: int, total: int, running_count: int) -> None:
+        """Append the search/status line and the column header bar."""
+        max_width = max(1, term_cols - 1)
         if self.search_active:
             status_suffix = f"  [{self.search_status}]" if self.search_status else ""
             out.append(f" {YELLOW}Search: {self.search_query}_{RESET}{status_suffix}\n")
         elif self._status_msg:
-            pending_tag = f"{YELLOW}[…] {RESET}" if self._pending_op else ""
-            msg_line = f" {pending_tag}{self._status_msg}"
-            out.append(msg_line[:term_cols - 1] + "\n")
+            if self._pending_op:
+                prefix_plain = " […] "
+                prefix_ansi = f" {YELLOW}[…] {RESET}"
+            else:
+                prefix_plain = " "
+                prefix_ansi = " "
+            avail = max(0, max_width - len(prefix_plain))
+            out.append(f"{prefix_ansi}{self._status_msg[:avail]}\n")
         else:
             out.append("\n")
 
-        # Column header bar
         tier_tag = f"Tier [{self._tier_filter}]" if self._tier_filter is not None else ""
         sort_tag = f"Sort: [{self.sort_mode}]"
+        filter_plain = f" {tier_tag}" if tier_tag else ""
         filter_part = f" {YELLOW}{tier_tag}{RESET}" if tier_tag else ""
+        bar_width = max(1, max_width - len(filter_plain))
         header_text = (
             f" Name {'-'*18} Description {'-'*2} {sort_tag}"
             f" --- {total} shown / {len(self.services)} total --- {running_count} running --- "
         )
-        raw_bar = header_text[:term_cols - 1].ljust(term_cols - 1, "-")
+        raw_bar = header_text[:bar_width].ljust(bar_width, "-")
         out.append(f"{INVERT}{raw_bar}{RESET}{filter_part}\n")
 
-        # Scroll math
+    def _render_service_row(self, out: List[str], srv: Dict[str, Any], is_selected: bool, term_cols: int) -> None:
+        """Append the 2-line display block for a single service entry."""
+        prefix = "-> " if is_selected else "   "
+        run_symbol = "*" if srv["state"] == "Running" else " "
+        color = {
+            "Automatic":   GREEN,
+            "Delayed":     CYAN,
+            "Manual":      YELLOW,
+            "Disabled":    RED,
+            "Boot/System": MAGENTA,
+        }.get(srv["mode"], RESET)
+
+        tier = SERVICE_TIERS.get(srv["name"])
+        tier_badge = f"{TIER_COLORS[tier]}[{tier}]{RESET}" if tier is not None else "   "
+        name_col = f"{run_symbol}{srv['name']}".ljust(26)
+        desc_col = srv["desc"][:max(10, term_cols - 35)]
+        out.append(f"{prefix}{tier_badge} {color}{name_col} {desc_col}{RESET}\n")
+
+        dep_content = srv["dependencies"] if srv["dependencies"] else "None"
+        if srv["state"] == "Running" and srv.get("metric_badge"):
+            badge = srv["metric_badge"]
+            avail_dep_space = term_cols - 6 - 12 - len(badge) - 2
+            if avail_dep_space >= 8:
+                line2_content = f"      (Requires: {dep_content[:avail_dep_space]}) {badge}"
+            elif term_cols >= len(badge) + 14:
+                line2_content = f"      (Req) {badge}"
+            else:
+                line2_content = f"      {badge}"
+        else:
+            line2_content = f"      (Requires: {dep_content[:max(5, term_cols - 19)]})"
+
+        out.append(f"{color}{line2_content[:term_cols - 1]}{RESET}\n")
+
+    def render(self):
+        # Build the whole frame in memory and emit it in one write (no full-screen clear)
+        out = ["\033[H"]
+        try:
+            sz = os.get_terminal_size()
+            term_lines, term_cols = sz.lines, sz.columns
+        except OSError:
+            term_lines, term_cols = 40, 120
+
+        visible_slots = max(1, max(0, term_lines - 13) // 2)
+        total = len(self._view)
+        running_count = sum(1 for s in self.services if s["state"] == "Running")
+
+        self._render_header(out)
+        self._render_status_bar(out, term_cols, total, running_count)
+
         if self.selected_idx < self.scroll_offset:
             self.scroll_offset = self.selected_idx
         elif self.selected_idx >= self.scroll_offset + visible_slots:
             self.scroll_offset = self.selected_idx - visible_slots + 1
 
         visible_services = self._view[self.scroll_offset : self.scroll_offset + visible_slots]
-
         for i, srv in enumerate(visible_services):
-            actual_idx = self.scroll_offset + i
-            is_selected = (actual_idx == self.selected_idx)
-
-            prefix = "-> " if is_selected else "   "
-            run_symbol = "*" if srv["state"] == "Running" else " "
-
-            # Startup-mode color
-            color = {
-                "Automatic":   GREEN,
-                "Delayed":     CYAN,
-                "Manual":      YELLOW,
-                "Disabled":    RED,
-                "Boot/System": MAGENTA,
-            }.get(srv["mode"], RESET)
-
-            # Tier flag [N] or 3 spaces
-            tier = SERVICE_TIERS.get(srv["name"])
-            tier_badge = f"{TIER_COLORS[tier]}[{tier}]{RESET}" if tier is not None else "   "
-
-            # name_col is 26 chars — absorbs the 4-char "[N] " prefix (net zero width vs old 30-char)
-            name_col = f"{run_symbol}{srv['name']}".ljust(26)
-            max_desc_len = max(10, term_cols - 35)
-            desc_col = srv["desc"][:max_desc_len]
-
-            # Line 1: tier flag + name + description
-            out.append(f"{prefix}{tier_badge} {color}{name_col} {desc_col}{RESET}\n")
-
-            # Line 2: Requires + resource metrics
-            dep_content = srv["dependencies"] if srv["dependencies"] else "None"
-            if srv["state"] == "Running" and srv.get("metric_badge"):
-                badge = srv["metric_badge"]
-                avail_dep_space = term_cols - 6 - 12 - len(badge) - 2
-                if avail_dep_space >= 8:
-                    line2_content = f"      (Requires: {dep_content[:avail_dep_space]}) {badge}"
-                elif term_cols >= len(badge) + 14:
-                    line2_content = f"      (Req) {badge}"
-                else:
-                    line2_content = f"      {badge}"
-            else:
-                max_dep_len = max(5, term_cols - 19)
-                line2_content = f"      (Requires: {dep_content[:max_dep_len]})"
-
-            out.append(f"{color}{line2_content[:term_cols - 1]}{RESET}\n")
+            self._render_service_row(out, srv, self.scroll_offset + i == self.selected_idx, term_cols)
 
         frame = "".join(out).replace("\n", "\033[K\n") + "\033[J"
         sys.stdout.write(frame)
         sys.stdout.flush()
+
+    def _cycle_tier_filter(self) -> None:
+        """Cycle active tier filter: None -> 1..8 -> None."""
+        if self._tier_filter is None:
+            self._tier_filter = 1
+        elif self._tier_filter < 8:
+            self._tier_filter += 1
+        else:
+            self._tier_filter = None
+        self._rebuild_view()
+        self.selected_idx = 0
+        self.scroll_offset = 0
+        labels = {
+            1: "Core OS", 2: "Security", 3: "Networking", 4: "Shell & I/O",
+            5: "Updates", 6: "Peripherals/VMs", 7: "Enterprise/Legacy",
+            8: "Telemetry/Xbox",
+        }
+        if self._tier_filter is not None:
+            self._status_msg = f"Filter: Tier [{self._tier_filter}] {labels[self._tier_filter]}  ({len(self._view)} services)"
+        else:
+            self._status_msg = f"Filter cleared — showing all {len(self._view)} services"
+
+    def _handle_key(self, key: bytes) -> bool:
+        """Process one keypress in normal mode. Returns False to quit."""
+        if key == b'/':
+            self.search_active = True
+            self.search_status = ""
+        elif key in (b'\x00', b'\xe0'):
+            arrow = msvcrt.getch()
+            if arrow == b'H' and self.selected_idx > 0:
+                self.selected_idx -= 1
+            elif arrow == b'P' and self.selected_idx < len(self._view) - 1:
+                self.selected_idx += 1
+            elif arrow == b'I' and self._view:  # PageUp
+                self.selected_idx = max(0, self.selected_idx - 10)
+            elif arrow == b'Q' and self._view:  # PageDown
+                self.selected_idx = min(len(self._view) - 1, self.selected_idx + 10)
+            elif arrow == b'G' and self._view:  # Home
+                self.selected_idx = 0
+            elif arrow == b'O' and self._view:  # End
+                self.selected_idx = len(self._view) - 1
+            elif arrow == b'?':  # F5 — force refresh
+                self._status_msg = "Refreshing..."
+                self.render()
+                self.load_services()
+                self._status_msg = f"Refreshed ({len(self.services)} services)"
+        elif key == b' ' and self._view:
+            self.toggle_startup_mode(self._view[self.selected_idx])
+        elif key.lower() == b's':
+            self.apply_sort(cycle=True)
+        elif (key.lower() == b'r' or key == b'\r') and self._view:
+            self.toggle_run_state(self._view[self.selected_idx])
+        elif key.lower() == b'd' and self._view:
+            self.show_service_detail(self._view[self.selected_idx])
+        elif key.lower() == b't':
+            self._cycle_tier_filter()
+        elif key in SHIFT_SAVE_KEYS:
+            slot = SHIFT_SAVE_KEYS[key]
+            if self.save_profile(slot):
+                self._status_msg = f"Profile {slot} saved ({len(self.services)} services)"
+            else:
+                self._status_msg = f"Failed to save profile {slot}"
+        elif key in LOAD_KEYS:
+            self.load_profile(LOAD_KEYS[key])
+        elif key.lower() == b'q':
+            sys.stdout.write("\033[2J\033[H")
+            return False
+        return True
 
     def run(self):
         # Warn once if psutil is missing (metrics will be blank)
@@ -850,77 +665,13 @@ class ServicesTUI:
         while True:
             if msvcrt.kbhit():
                 key = msvcrt.getch()
-
                 if self.search_active:
                     self.handle_search_key(key)
                     self.render()
                     continue
-
-                if key == b'/':
-                    self.search_active = True
-                    self.search_status = ""
-
-                elif key in (b'\x00', b'\xe0'):
-                    arrow = msvcrt.getch()
-                    if arrow == b'H':  # Up
-                        if self.selected_idx > 0:
-                            self.selected_idx -= 1
-                    elif arrow == b'P':  # Down
-                        if self.selected_idx < len(self._view) - 1:
-                            self.selected_idx += 1
-                    elif arrow == b'?':  # F5 (0x3F) — force refresh
-                        self._status_msg = "Refreshing..."
-                        self.render()
-                        self.load_services()
-
-                elif key == b' ':
-                    if self._view:
-                        self.toggle_startup_mode(self._view[self.selected_idx])
-                elif key.lower() == b's':
-                    self.apply_sort(cycle=True)
-                elif key.lower() == b'r' or key == b'\r':
-                    if self._view:
-                        self.toggle_run_state(self._view[self.selected_idx])
-                elif key.lower() == b'd':
-                    if self._view:
-                        self.show_service_detail(self._view[self.selected_idx])
-                elif key.lower() == b't':
-                    # Cycle tier filter: None -> 1 -> 2 -> ... -> 8 -> None
-                    if self._tier_filter is None:
-                        self._tier_filter = 1
-                    elif self._tier_filter < 8:
-                        self._tier_filter += 1
-                    else:
-                        self._tier_filter = None
-                    self._rebuild_view()
-                    self.selected_idx = 0
-                    self.scroll_offset = 0
-                    label = {
-                        1: "Core OS", 2: "Security", 3: "Networking", 4: "Shell & I/O",
-                        5: "Updates", 6: "Peripherals/VMs", 7: "Enterprise/Legacy",
-                        8: "Telemetry/Xbox",
-                    }
-                    if self._tier_filter is not None:
-                        self._status_msg = f"Filter: Tier [{self._tier_filter}] {label[self._tier_filter]}  ({len(self._view)} services)"
-                    else:
-                        self._status_msg = f"Filter cleared — showing all {len(self._view)} services"
-
-                elif key in SHIFT_SAVE_KEYS:  # SHIFT+1-5 to save
-                    slot = SHIFT_SAVE_KEYS[key]
-                    if self.save_profile(slot):
-                        self._status_msg = f"Profile {slot} saved ({len(self.services)} services)"
-                    else:
-                        self._status_msg = f"Failed to save profile {slot}"
-                elif key in LOAD_KEYS:  # 1-5 to load
-                    slot = LOAD_KEYS[key]
-                    self.load_profile(slot)
-
-                elif key.lower() == b'q':
-                    sys.stdout.write("\033[2J\033[H")
+                if not self._handle_key(key):
                     break
-
                 self.render()
-
             elif self._pending_op:
                 # Re-render on a timer while a start/stop operation is in progress
                 time.sleep(0.15)

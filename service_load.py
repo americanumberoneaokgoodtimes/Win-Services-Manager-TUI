@@ -35,6 +35,64 @@ class ServiceLoadMonitor:
     def __init__(self):
         self._cached_metrics: Dict[str, Dict[str, Any]] = {}
 
+    def _collect_process_metrics(self, proc: Any, pid: int, shared_count: int, now: float) -> Dict[str, Any]:
+        """Collects and prorates resource metrics for a single service process."""
+        try:
+            raw_rss = proc.memory_info().rss
+            mem_mb = (raw_rss / (1024 * 1024)) / shared_count
+            mem_pct = proc.memory_percent() / shared_count
+        except (psutil.Error, OSError):
+            mem_mb = 0.0
+            mem_pct = 0.0
+        mem_str = f"{mem_mb:.1f}" if mem_mb < 10 else f"{int(round(mem_mb))}"
+
+        try:
+            cpu_sec = (proc.cpu_times().user + proc.cpu_times().system) / shared_count
+            uptime = max(1.0, now - proc.create_time())
+            window_sec = min(3600.0, uptime)
+            cpu_60m = (cpu_sec / window_sec) * 100.0
+        except (psutil.Error, OSError):
+            cpu_60m = 0.0
+
+        try:
+            threads = max(1, proc.num_threads() // shared_count)
+        except (psutil.Error, OSError):
+            threads = 0
+
+        try:
+            io = proc.io_counters()
+            io_bytes = (io.read_bytes + io.write_bytes) // shared_count
+        except (psutil.Error, OSError):
+            io_bytes = 0
+
+        try:
+            conns = len(proc.connections()) // shared_count
+        except (psutil.Error, OSError):
+            conns = 0
+
+        try:
+            nice_val = proc.nice()
+            nice_str = NICE_MAP.get(nice_val, str(nice_val))
+        except (psutil.Error, OSError):
+            nice_str = "NORMAL"
+
+        badge = (
+            f"MEM: {mem_str} MB, CPU: (60min) {cpu_60m:.2f}, "
+            f"THREADS: {threads}, IO: {io_bytes}, CONNECTIONS: {conns}, NICE: {nice_str}"
+        )
+        return {
+            "pid": pid,
+            "shared_count": shared_count,
+            "mem_mb": mem_mb,
+            "memory_percent": mem_pct,
+            "cpu_60m": cpu_60m,
+            "threads": threads,
+            "io_bytes": io_bytes,
+            "conns": conns,
+            "nice": nice_str,
+            "badge": badge,
+        }
+
     def fetch_metrics(self) -> Dict[str, Dict[str, Any]]:
         """
         Gathers live process resource statistics for running services.
@@ -55,84 +113,22 @@ class ServiceLoadMonitor:
                         sname = s.name()
                         svc_to_pid[sname] = pid
                         pid_to_services[pid].append(sname)
-            except Exception:
-                pass
+            except (psutil.Error, OSError):
+                continue
 
         procs: Dict[int, Any] = {}
         for pid in pid_to_services:
             try:
                 procs[pid] = psutil.Process(pid)
             except (psutil.NoSuchProcess, psutil.AccessDenied):
-                pass
-
-        metrics: Dict[str, Dict[str, Any]] = {}
-
-        for sname, pid in svc_to_pid.items():
-            p = procs.get(pid)
-            if not p:
                 continue
 
-            shared_count = max(1, len(pid_to_services[pid]))
-
-            # 1. MEM: memory_percent & MB
-            try:
-                raw_rss = p.memory_info().rss
-                mem_mb = (raw_rss / (1024 * 1024)) / shared_count
-                mem_pct = p.memory_percent() / shared_count
-            except Exception:
-                mem_mb = 0.0
-                mem_pct = 0.0
-            mem_str = f"{mem_mb:.1f}" if mem_mb < 10 else f"{int(round(mem_mb))}"
-
-            # 2. CPU: cpu_percent from last 60 minutes
-            try:
-                cpu_sec = (p.cpu_times().user + p.cpu_times().system) / shared_count
-                uptime = max(1.0, now - p.create_time())
-                window_sec = min(3600.0, uptime)
-                cpu_60m = (cpu_sec / window_sec) * 100.0
-            except Exception:
-                cpu_60m = 0.0
-
-            # 3. THREADS: num_threads
-            try:
-                threads = p.num_threads()
-            except Exception:
-                threads = 0
-
-            # 4. IO: read_bytes + write_bytes
-            try:
-                io = p.io_counters()
-                io_bytes = (io.read_bytes + io.write_bytes) // shared_count
-            except Exception:
-                io_bytes = 0
-
-            # 5. CONNECTIONS: len(connections())
-            try:
-                conns = len(p.connections())
-            except Exception:
-                conns = 0
-
-            # 6. NICE: priority class
-            try:
-                nice_val = p.nice()
-                nice_str = NICE_MAP.get(nice_val, str(nice_val))
-            except Exception:
-                nice_str = "NORMAL"
-
-            badge = f"MEM: {mem_str} MB, CPU: (60min) {cpu_60m:.2f}, THREADS: {threads}, IO: {io_bytes}, CONNECTIONS: {conns}, NICE: {nice_str}"
-
-            metrics[sname] = {
-                "pid": pid,
-                "shared_count": shared_count,
-                "mem_mb": mem_mb,
-                "memory_percent": mem_pct,
-                "cpu_60m": cpu_60m,
-                "threads": threads,
-                "io_bytes": io_bytes,
-                "conns": conns,
-                "nice": nice_str,
-                "badge": badge,
-            }
+        metrics: Dict[str, Dict[str, Any]] = {}
+        for sname, pid in svc_to_pid.items():
+            proc = procs.get(pid)
+            if proc:
+                shared_count = max(1, len(pid_to_services[pid]))
+                metrics[sname] = self._collect_process_metrics(proc, pid, shared_count, now)
 
         return metrics
 

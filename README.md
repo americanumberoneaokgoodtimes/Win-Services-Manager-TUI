@@ -40,6 +40,7 @@ A fast, interactive, keyboard-driven Windows Services Manager Terminal User Inte
 | Key | Action | Description |
 |---|---|---|
 | **`UP` / `DOWN`** | Navigate | Move cursor up and down through the service list with automatic scrolling. |
+| **`PGUP` / `PGDN` / `HOME` / `END`** | Fast Navigate | Jump 10 services up/down or jump to the first/last service in the current view. |
 | **`SPACEBAR`** | Toggle Startup Type | Cycle startup mode: `Auto` $\to$ `Delayed` $\to$ `Manual` $\to$ `Disabled`. |
 | **`S`** | Cycle Sort Mode | Switch list order: `Name` $\to$ `Running` $\to$ `Startup-type`. |
 | **`R` / `ENTER`** | Start / Stop Service | Starts a stopped service or stops a running service (`*` designates running). In search mode, `ENTER` jumps to the next match instead. |
@@ -57,11 +58,26 @@ A fast, interactive, keyboard-driven Windows Services Manager Terminal User Inte
 
 ```text
 Win-Services-Manager-TUI/
-├── win-services-tui.py        # All-in-one standalone TUI application
-├── requirements.txt           # Python dependencies (psutil)
+├── win-services-tui.py        # Main TUI presentation & event loop
+├── service_sorter.py          # ServiceSorter (Name / Running / Startup-type)
+├── service_load.py            # ServiceLoadMonitor (psutil telemetry & svchost proration)
+├── service_manager.py         # WindowsServiceManager (PowerShell CIM & sc.exe backend)
+├── tests/
+│   └── test_win_services.py   # Unit test suite (unittest)
+├── .gortex.yaml               # Layer boundary rules (tui -> domain)
+├── STATE.md                   # Developer architecture & status reference
+├── requirements.txt           # Python & system dependencies
 ├── build.ps1 / build.bat      # Build standalone exe (PyInstaller) -> dist\win-services-tui.exe
 ├── CHANGELOG.md               # Release notes
 └── README.md                  # Project documentation & usage guide
+```
+
+---
+
+## Testing
+
+```powershell
+python -m unittest discover -s tests -v
 ```
 
 ---
