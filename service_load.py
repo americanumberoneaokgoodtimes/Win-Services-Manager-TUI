@@ -35,46 +35,30 @@ class ServiceLoadMonitor:
     def __init__(self):
         self._cached_metrics: Dict[str, Dict[str, Any]] = {}
 
+    @staticmethod
+    def _safe_metric(reader, default):
+        """Invoke a psutil metric reader, returning default on access/process errors."""
+        try:
+            return reader()
+        except (psutil.Error, OSError):
+            return default
+
     def _collect_process_metrics(self, proc: Any, pid: int, shared_count: int, now: float) -> Dict[str, Any]:
         """Collects and prorates resource metrics for a single service process."""
-        try:
-            raw_rss = proc.memory_info().rss
-            mem_mb = (raw_rss / (1024 * 1024)) / shared_count
-            mem_pct = proc.memory_percent() / shared_count
-        except (psutil.Error, OSError):
-            mem_mb = 0.0
-            mem_pct = 0.0
+        mem_mb, mem_pct = self._safe_metric(
+            lambda: ((proc.memory_info().rss / (1024 * 1024)) / shared_count, proc.memory_percent() / shared_count),
+            (0.0, 0.0),
+        )
         mem_str = f"{mem_mb:.1f}" if mem_mb < 10 else f"{int(round(mem_mb))}"
 
-        try:
-            cpu_sec = (proc.cpu_times().user + proc.cpu_times().system) / shared_count
-            uptime = max(1.0, now - proc.create_time())
-            window_sec = min(3600.0, uptime)
-            cpu_60m = (cpu_sec / window_sec) * 100.0
-        except (psutil.Error, OSError):
-            cpu_60m = 0.0
-
-        try:
-            threads = max(1, proc.num_threads() // shared_count)
-        except (psutil.Error, OSError):
-            threads = 0
-
-        try:
-            io = proc.io_counters()
-            io_bytes = (io.read_bytes + io.write_bytes) // shared_count
-        except (psutil.Error, OSError):
-            io_bytes = 0
-
-        try:
-            conns = len(proc.connections()) // shared_count
-        except (psutil.Error, OSError):
-            conns = 0
-
-        try:
-            nice_val = proc.nice()
-            nice_str = NICE_MAP.get(nice_val, str(nice_val))
-        except (psutil.Error, OSError):
-            nice_str = "NORMAL"
+        cpu_60m = self._safe_metric(
+            lambda: (((proc.cpu_times().user + proc.cpu_times().system) / shared_count) / min(3600.0, max(1.0, now - proc.create_time()))) * 100.0,
+            0.0,
+        )
+        threads = self._safe_metric(lambda: max(1, proc.num_threads() // shared_count), 0)
+        io_bytes = self._safe_metric(lambda: (proc.io_counters().read_bytes + proc.io_counters().write_bytes) // shared_count, 0)
+        conns = self._safe_metric(lambda: len(proc.connections()) // shared_count, 0)
+        nice_str = self._safe_metric(lambda: NICE_MAP.get(proc.nice(), str(proc.nice())), "NORMAL")
 
         badge = (
             f"MEM: {mem_str} MB, CPU: (60min) {cpu_60m:.2f}, "

@@ -443,28 +443,36 @@ class ServicesTUI:
             cols = 120
 
         def row(label: str, value: str, color: str = RESET):
-            padded = f"  {label:<20} {color}{value}{RESET}"
-            sys.stdout.write(padded[:cols - 1] + "\n")
+            avail = max(0, cols - 24)
+            sys.stdout.write(f"  {label:<20} {color}{value[:avail]}{RESET}\n")
 
         sys.stdout.write(f"{INVERT} Service Detail — press any key to return {RESET}\n\n")
-        row("Name:",         name)
-        row("Startup Mode:", service["mode"], mode_color)
-        row("State:",        service["state"], state_color)
-        row("Tier:",         f"[{tier}] {tier_label}" if tier else "Unknown", tier_color)
-        row("Description:",  service["desc"] or "(none)")
-        row("Requires:",     service["dependencies"] or "None")
+        base_rows = [
+            ("Name:",         name,                              RESET),
+            ("Startup Mode:", service["mode"],                   mode_color),
+            ("State:",        service["state"],                  state_color),
+            ("Tier:",         f"[{tier}] {tier_label}" if tier else "Unknown", tier_color),
+            ("Description:",  service["desc"] or "(none)",       RESET),
+            ("Requires:",     service["dependencies"] or "None", RESET),
+        ]
+        for label, value, color in base_rows:
+            row(label, value, color)
 
         m = service.get("metrics")
         if m:
             sys.stdout.write("\n")
-            row("PID:",          str(m["pid"]))
-            row("Shared Count:", str(m["shared_count"]))
-            row("Memory (RSS):", f"{m['mem_mb']:.1f} MB  ({m['memory_percent']:.2f}%)")
-            row("CPU (60min):",  f"{m['cpu_60m']:.3f}%")
-            row("Threads:",      str(m["threads"]))
-            row("I/O Total:",    f"{m['io_bytes']:,} bytes")
-            row("Connections:",  str(m["conns"]))
-            row("Priority:",     m["nice"])
+            metric_rows = [
+                ("PID:",          str(m["pid"])),
+                ("Shared Count:", str(m["shared_count"])),
+                ("Memory (RSS):", f"{m['mem_mb']:.1f} MB  ({m['memory_percent']:.2f}%)"),
+                ("CPU (60min):",  f"{m['cpu_60m']:.3f}%"),
+                ("Threads:",      str(m["threads"])),
+                ("I/O Total:",    f"{m['io_bytes']:,} bytes"),
+                ("Connections:",  str(m["conns"])),
+                ("Priority:",     m["nice"]),
+            ]
+            for label, value in metric_rows:
+                row(label, value)
 
         sys.stdout.write(f"\n  {YELLOW}Press any key to return...{RESET}\n")
         sys.stdout.flush()
@@ -627,29 +635,41 @@ class ServicesTUI:
         if key == b'/':
             self.search_active = True
             self.search_status = ""
-        elif key in (b'\x00', b'\xe0'):
+            return True
+        if key in (b'\x00', b'\xe0'):
             self._handle_extended_key(msvcrt.getch())
-        elif key == b' ' and self._view:
-            self.toggle_startup_mode(self._view[self.selected_idx])
-        elif key.lower() == b's':
-            self.apply_sort(cycle=True)
-        elif (key.lower() == b'r' or key == b'\r') and self._view:
-            self.toggle_run_state(self._view[self.selected_idx])
-        elif key.lower() == b'd' and self._view:
-            self.show_service_detail(self._view[self.selected_idx])
-        elif key.lower() == b't':
-            self._cycle_tier_filter()
-        elif key in SHIFT_SAVE_KEYS:
+            return True
+        if key in SHIFT_SAVE_KEYS:
             slot = SHIFT_SAVE_KEYS[key]
-            if self.save_profile(slot):
-                self._status_msg = f"Profile {slot} saved ({len(self.services)} services)"
-            else:
-                self._status_msg = f"Failed to save profile {slot}"
-        elif key in LOAD_KEYS:
+            self._status_msg = (
+                f"Profile {slot} saved ({len(self.services)} services)"
+                if self.save_profile(slot)
+                else f"Failed to save profile {slot}"
+            )
+            return True
+        if key in LOAD_KEYS:
             self.load_profile(LOAD_KEYS[key])
-        elif key.lower() == b'q':
+            return True
+
+        lower = key.lower()
+        if lower == b'q':
             sys.stdout.write("\033[2J\033[H")
             return False
+
+        selected = self._view[self.selected_idx] if self._view else None
+        actions = {
+            b's': lambda: self.apply_sort(cycle=True),
+            b't': self._cycle_tier_filter,
+        }
+        if selected is not None:
+            actions[b' '] = lambda: self.toggle_startup_mode(selected)
+            actions[b'r'] = lambda: self.toggle_run_state(selected)
+            actions[b'\r'] = lambda: self.toggle_run_state(selected)
+            actions[b'd'] = lambda: self.show_service_detail(selected)
+
+        handler = actions.get(lower)
+        if handler:
+            handler()
         return True
 
     def run(self):
