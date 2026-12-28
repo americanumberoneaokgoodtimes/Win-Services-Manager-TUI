@@ -602,30 +602,33 @@ class ServicesTUI:
         else:
             self._status_msg = f"Filter cleared — showing all {len(self._view)} services"
 
+    def _handle_extended_key(self, arrow: bytes) -> None:
+        """Handle extended two-byte console keys (arrows, PageUp/Down, Home/End, F5)."""
+        if arrow == b'H' and self.selected_idx > 0:
+            self.selected_idx -= 1
+        elif arrow == b'P' and self.selected_idx < len(self._view) - 1:
+            self.selected_idx += 1
+        elif arrow == b'I' and self._view:  # PageUp
+            self.selected_idx = max(0, self.selected_idx - 10)
+        elif arrow == b'Q' and self._view:  # PageDown
+            self.selected_idx = min(len(self._view) - 1, self.selected_idx + 10)
+        elif arrow == b'G' and self._view:  # Home
+            self.selected_idx = 0
+        elif arrow == b'O' and self._view:  # End
+            self.selected_idx = len(self._view) - 1
+        elif arrow == b'?':  # F5 — force refresh
+            self._status_msg = "Refreshing..."
+            self.render()
+            self.load_services()
+            self._status_msg = f"Refreshed ({len(self.services)} services)"
+
     def _handle_key(self, key: bytes) -> bool:
         """Process one keypress in normal mode. Returns False to quit."""
         if key == b'/':
             self.search_active = True
             self.search_status = ""
         elif key in (b'\x00', b'\xe0'):
-            arrow = msvcrt.getch()
-            if arrow == b'H' and self.selected_idx > 0:
-                self.selected_idx -= 1
-            elif arrow == b'P' and self.selected_idx < len(self._view) - 1:
-                self.selected_idx += 1
-            elif arrow == b'I' and self._view:  # PageUp
-                self.selected_idx = max(0, self.selected_idx - 10)
-            elif arrow == b'Q' and self._view:  # PageDown
-                self.selected_idx = min(len(self._view) - 1, self.selected_idx + 10)
-            elif arrow == b'G' and self._view:  # Home
-                self.selected_idx = 0
-            elif arrow == b'O' and self._view:  # End
-                self.selected_idx = len(self._view) - 1
-            elif arrow == b'?':  # F5 — force refresh
-                self._status_msg = "Refreshing..."
-                self.render()
-                self.load_services()
-                self._status_msg = f"Refreshed ({len(self.services)} services)"
+            self._handle_extended_key(msvcrt.getch())
         elif key == b' ' and self._view:
             self.toggle_startup_mode(self._view[self.selected_idx])
         elif key.lower() == b's':
