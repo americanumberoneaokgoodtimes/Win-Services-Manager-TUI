@@ -27,11 +27,12 @@ A fast, interactive, keyboard-driven Windows Services Manager Terminal User Inte
 - **Search (`/`)**: query across service names and descriptions; `ENTER` jumps to the next match (wraps), `ESC` exits.
 - **Tier flags**: `[1]`-`[8]` criticality badge before each service name (Core OS to Telemetry/Xbox) with a `T` tier filter.
 - **Detail pane (`D`)** and **refresh (`F5`)**.
-- **Profiles**: save/load startup-mode snapshots in 5 slots.
+- **Non-Blocking Profiles (`1`-`5` / `SHIFT+1`-`5`)**: Save and apply startup-mode snapshots across 5 slots (`%APPDATA%\WinServicesTUI\profiles.json`). Applying a profile runs in a background thread with live status-bar progress and skips `Boot/System` services safely.
 - **In-Place Service Management**:
-  - Toggle startup mode directly via `sc config`.
-  - Start or stop services without blocking the UI (runs in a background thread with live status-bar feedback).
-  - Automatic Windows UAC privilege elevation check upon launch.
+  - Toggle startup mode directly via `sc config` (`Auto` $\to$ `Delayed` $\to$ `Manual` $\to$ `Disabled`), with protection against modifying `Boot/System` drivers.
+  - Start or stop services without blocking the UI (runs in a background thread with live `[…]` status-bar feedback).
+  - Automatic Windows UAC privilege elevation check and Win32 VT100 console mode initialization upon launch.
+- **Companion PowerShell Script (`Manage-WinServices.ps1`)**: Standalone script for auditing, backing up, and bulk-configuring Windows services.
 
 ---
 
@@ -67,7 +68,8 @@ Win-Services-Manager-TUI/
 ├── .gortex.yaml               # Layer boundary rules (tui -> domain)
 ├── STATE.md                   # Developer architecture & status reference
 ├── requirements.txt           # Python & system dependencies
-├── build.ps1 / build.bat      # Build standalone exe (PyInstaller) -> dist\win-services-tui.exe
+├── build_exe.py               # Python PyInstaller build script -> dist\win-services-tui.exe
+├── build.ps1 / build.bat      # PowerShell/Batch wrappers to build dist\win-services-tui.exe
 ├── CHANGELOG.md               # Release notes
 └── README.md                  # Project documentation & usage guide
 ```
@@ -92,8 +94,23 @@ python -m unittest discover -s tests -v
 ### Build a standalone executable
 
 ```powershell
-.\build.ps1      # or build.bat; output: dist\win-services-tui.exe (prompts for UAC on launch)
+# Option 1: Python build script (requires pyinstaller & psutil)
+pip install -r requirements.txt pyinstaller
+python build_exe.py
+
+# Option 2: PowerShell / Batch wrapper (auto-installs dependencies unless -SkipInstall is passed)
+.\build.ps1      # or .\build.ps1 -SkipInstall, or build.bat
 ```
+
+Output: `dist\win-services-tui.exe` (single-file console executable that prompts for UAC elevation on launch).
+
+### Usage
+
+1. **Launch**: Run `python win-services-tui.py` (or `dist\win-services-tui.exe`). If not elevated, accept the Windows UAC prompt so `sc.exe` and `psutil` can inspect and configure all services.
+2. **Browse & Filter**: Use `UP`/`DOWN` or `PGUP`/`PGDN`/`HOME`/`END` to scroll. Press `T` to cycle tier criticality filters (`[1]` Core OS through `[8]` Telemetry/Xbox) and `S` to sort by `Name`, `Running` (by memory footprint), or `Startup-type`.
+3. **Search**: Press `/` and type a service name or description substring, `ENTER` to jump through matches, and `ESC` to exit search.
+4. **Inspect & Manage**: Press `D` for full process metrics (`PID`, shared `svchost` count, `RSS`, 60-min CPU, threads, I/O, connections, priority), `SPACEBAR` to cycle startup mode, or `R`/`ENTER` to start/stop a service in the background.
+5. **Profiles**: Press `SHIFT+1`–`SHIFT+5` to snapshot all service startup modes to `%APPDATA%\WinServicesTUI\profiles.json`, and `1`–`5` to apply a saved profile in the background.
 
 ### Clone and Run
 

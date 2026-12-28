@@ -1,6 +1,10 @@
 # Builds win-services-tui.py into a standalone single-file executable using PyInstaller.
-# Usage:  powershell -ExecutionPolicy Bypass -File .\build.ps1
+# Usage:  powershell -ExecutionPolicy Bypass -File .\build.ps1 [-SkipInstall]
 # Output: dist\win-services-tui.exe
+
+param(
+    [switch]$SkipInstall
+)
 
 $ErrorActionPreference = "Stop"
 Set-Location -Path $PSScriptRoot
@@ -12,9 +16,11 @@ if (-not (Get-Command python -ErrorAction SilentlyContinue)) {
     throw "Python was not found on PATH."
 }
 
-Write-Host "Installing/upgrading build dependencies (pyinstaller, psutil)..."
-python -m pip install --upgrade pyinstaller psutil
-if ($LASTEXITCODE -ne 0) { throw "pip install failed." }
+if (-not $SkipInstall) {
+    Write-Host "Installing/upgrading build dependencies (pyinstaller, psutil)..."
+    python -m pip install --upgrade pyinstaller psutil
+    if ($LASTEXITCODE -ne 0) { throw "pip install failed." }
+}
 
 Write-Host "Cleaning previous build output..."
 Remove-Item -Recurse -Force build, dist -ErrorAction SilentlyContinue
@@ -31,6 +37,9 @@ python -m PyInstaller `
     --specpath build `
     --paths $PSScriptRoot `
     --hidden-import psutil `
+    --hidden-import service_sorter `
+    --hidden-import service_load `
+    --hidden-import service_manager `
     $Script
 if ($LASTEXITCODE -ne 0) { throw "PyInstaller build failed." }
 

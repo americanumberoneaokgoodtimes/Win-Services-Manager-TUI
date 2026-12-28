@@ -1,1 +1,2 @@
-powershell -ExecutionPolicy Bypass -File .\build.ps1
+@echo off
+powershell -ExecutionPolicy Bypass -File "%~dp0build.ps1" %*
